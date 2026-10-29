@@ -118,8 +118,8 @@ Hybridization function
 The CTSEG solver takes as an input the hybridization function :math:`\Delta(\tau)` that appears in the 
 impurity action (see :doc:`CTSEG algorithm <../algorithm_implementation/ctseg>`). It is initialized as::
 
-    from triqs.gf import *
-    from triqs.gf.tools import *
+    from triqs.gfs import *
+    from triqs.gfs.tools import *
     tau_mesh = MeshImTime(beta, 'Fermion', n_tau)
     Delta_tau = BlockGf(mesh = tau_mesh, gf_struct = gf_struct)
 
@@ -138,8 +138,8 @@ The hybridization function is supplied to the solver via::
 
 .. warning::
 
-The value of ``n_tau`` supplied in the ``constr_params`` and the number of points in the :math:`\tau` grid of
-the :math:`\Delta(\tau)` input must match. 
+   The value of ``n_tau`` supplied in the ``constr_params`` and the number of points in the :math:`\tau` grid of
+   the :math:`\Delta(\tau)` input must match.
 
 This is different from the default interface of the `CTHYB <https://triqs.github.io/cthyb/latest/>`_ solver, 
 which takes as input the non-interacting impurity Green's function :math:`G_0(i\omega_n)`. It is defined as
@@ -195,7 +195,7 @@ diagonal structure as the hybridization function.
 The data in ``D_tau`` can be specified manually (``D_tau["block1", "block2"].data = ...``) or by using an analytical expression. 
 For example:: 
 
-    from triqs.gf.descriptors import Function
+    from triqs.gfs.descriptors import Function
     wp = 1
     D_iw = GfImFreq(indices = [0], beta = beta, statistic = "Boson", n_points = n_tau_bosonic//2)
     d_tau = GfImTime(indices = [0], beta = beta, statistic = "Boson", n_points = n_tau_bosonic)
@@ -239,8 +239,8 @@ The solver is then accordingly set up as::
 
 .. warning::
 
-The value of ``n_tau_bosonic`` supplied in the ``constr_params`` and the number of points in the :math:`\tau` grids of
-the :math:`D(\tau)` and :math:`J_{\perp}(\tau)` inputs must match. 
+   The value of ``n_tau_bosonic`` supplied in the ``constr_params`` and the number of points in the :math:`\tau` grids of
+   the :math:`D(\tau)` and :math:`J_{\perp}(\tau)` inputs must match.
 
 Conditions for half-filling
 ---------------------------
@@ -295,7 +295,7 @@ The complete list of parameters is available :doc:`here <../_ref/triqs_ctseg.sol
 
 .. note::
 
-The moves ``double_insert_segment`` and ``double_remove_segment`` are off by default. They may be switched on by the user when solving impurities with strong attractive interactions to improve ergodicity. 
+   The moves ``double_insert_segment`` and ``double_remove_segment`` are off by default. They may be switched on by the user when solving impurities with strong attractive interactions to improve ergodicity.
 
 Step 4 - Run the solver 
 ***********************

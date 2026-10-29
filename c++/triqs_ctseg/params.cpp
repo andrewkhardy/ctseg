@@ -48,6 +48,7 @@ namespace triqs_ctseg {
     h5_write(grp, "length_cycle", c.length_cycle);
     h5_write(grp, "max_length_cycle", c.max_length_cycle);
     h5_write(grp, "target_auto_corr_time", c.target_auto_corr_time);
+    h5_write(grp, "length_cycle_g3", c.length_cycle_g3);
     h5_write(grp, "n_warmup_cycles", c.n_warmup_cycles);
     h5_write(grp, "max_warmup_cycles", c.max_warmup_cycles);
     h5_write(grp, "random_seed", c.random_seed);
@@ -87,6 +88,7 @@ namespace triqs_ctseg {
     h5_write(grp, "n_w_chi4_b", c.n_w_chi4_b);
     h5_write(grp, "nfft_buf_size", c.nfft_buf_size);
     h5_write(grp, "nfft_tol", c.nfft_tol);
+    h5_write(grp, "imag_threshold", c.imag_threshold);
     h5_write(grp, "det_init_size", c.det_init_size);
     h5_write(grp, "det_n_operations_before_check", c.det_n_operations_before_check);
     h5_write(grp, "det_precision_warning", c.det_precision_warning);
@@ -112,6 +114,7 @@ namespace triqs_ctseg {
     h5_read(grp, "length_cycle", c.length_cycle);
     h5::try_read(grp, "max_length_cycle", c.max_length_cycle);
     h5::try_read(grp, "target_auto_corr_time", c.target_auto_corr_time);
+    h5::try_read(grp, "length_cycle_g3", c.length_cycle_g3);
     h5_read(grp, "n_warmup_cycles", c.n_warmup_cycles);
     h5::try_read(grp, "max_warmup_cycles", c.max_warmup_cycles);
     h5_read(grp, "random_seed", c.random_seed);
@@ -151,6 +154,7 @@ namespace triqs_ctseg {
     h5::try_read(grp, "n_w_chi4_b", c.n_w_chi4_b);
     h5::try_read(grp, "nfft_buf_size", c.nfft_buf_size);
     h5::try_read(grp, "nfft_tol", c.nfft_tol);
+    h5::try_read(grp, "imag_threshold", c.imag_threshold);
     h5_read(grp, "det_init_size", c.det_init_size);
     h5_read(grp, "det_n_operations_before_check", c.det_n_operations_before_check);
     h5_read(grp, "det_precision_warning", c.det_precision_warning);

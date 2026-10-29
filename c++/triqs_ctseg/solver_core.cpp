@@ -51,6 +51,7 @@ namespace triqs_ctseg {
     // Set tau mesh parameters for results to default if not supplied
     if (solve_params_input.n_tau_G == 0) solve_params.n_tau_G = constr_params.n_tau;
     if (solve_params_input.n_tau_chi2 == 0) solve_params.n_tau_chi2 = constr_params.n_tau_bosonic;
+    // length_cycle_g3 is set after the length_cycle calibration (Phase 3), since length_cycle may be auto
     // Merge constr_params and solve_params
     params_t p(constr_params, solve_params);
 
@@ -292,6 +293,18 @@ namespace triqs_ctseg {
     results.length_cycle_used = effective_length_cycle;
 
     // ========== Phase 3: Accumulation ==========
+
+    // The measures see the length_cycle actually used. Measure g3w every cycle if length_cycle_g3 is
+    // not supplied; with an auto length_cycle, round it to the nearest multiple of the calibrated one.
+    p.length_cycle = effective_length_cycle;
+    if (solve_params_input.length_cycle_g3 == 0)
+      p.length_cycle_g3 = effective_length_cycle;
+    else if (auto_length_cycle) {
+      long n_cycles_g3  = std::lround(double(solve_params_input.length_cycle_g3) / effective_length_cycle);
+      p.length_cycle_g3 = std::max(1L, n_cycles_g3) * effective_length_cycle;
+      if (c.rank() == 0 and p.measure_g3w) spdlog::info("  length_cycle_g3 = {} (auto)", p.length_cycle_g3);
+    }
+    solve_params.length_cycle_g3 = p.length_cycle_g3;
 
     // Initialize measurements
     if (p.measure_G_tau) CTQMC.add_measure(measures::G_F_tau{p, wdata, config, results}, "G(tau)/F(tau)");
