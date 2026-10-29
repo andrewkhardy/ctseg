@@ -45,8 +45,14 @@ namespace triqs_ctseg::measures {
              slice_target_to_scalar(M[bl], a, b).data(), target_mf, p.nfft_buf_size, p.nfft_tol};
     }
 
-    // Bosonic mesh for nw: need to cover all differences nu1 - nu2 from DLR2D mesh
-    nw_mesh = triqs::mesh::imfreq{p.beta, Boson, chi3_mesh.max_n() + 1};
+    // Bosonic mesh for nw: need to cover all differences nu1 - nu2 from DLR2D mesh.
+    // These reach beyond max_n (the largest fermionic index), and imfreq does not check bounds in Release.
+    long max_m = 0;
+    for (auto mp : chi3_mesh) {
+      auto [nu1, nu2] = mp.value();
+      max_m           = std::max(max_m, std::abs(nu2.n - nu1.n));
+    }
+    nw_mesh = triqs::mesh::imfreq{p.beta, Boson, max_m + 1};
 
     // Initialize nw per color
     nw.resize(wdata.n_color, gf<imfreq, scalar_valued>{nw_mesh});
