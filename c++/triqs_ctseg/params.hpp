@@ -80,8 +80,9 @@ namespace triqs_ctseg {
     /// Maximum number of warmup cycles when using automatic warmup (safety cap)
     int max_warmup_cycles = 100000;
 
-    /// Seed for random number generator.
-    int random_seed = 34788 + 928374 * mpi::communicator().rank();
+    /// Seed for random number generator, the same on every MPI rank (TRIQS's random_generator gives
+    /// each rank its own stream, and throws if the ranks' seeds differ).
+    int random_seed = 34788;
 
     /// Name of random number generator.
     std::string random_name = "";
