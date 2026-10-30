@@ -11,7 +11,7 @@ from triqs.gfs import *
 from triqs.operators import n
 import triqs.utility.mpi as mpi
 import numpy as np
-from triqs_ctseg import SolverCore as Solver
+from triqs_ctseg import Solver
 
 # Parameters
 beta = 10

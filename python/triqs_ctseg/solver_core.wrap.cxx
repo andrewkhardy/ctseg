@@ -142,8 +142,11 @@ static int synth_constructor_9708850a(PyObject *self, PyObject *args, PyObject *
   de("n_w_f_vertex", self_c.n_w_f_vertex, true);
   de("n_cycles", self_c.n_cycles, false);
   de("length_cycle", self_c.length_cycle, true);
+  de("max_length_cycle", self_c.max_length_cycle, true);
+  de("target_auto_corr_time", self_c.target_auto_corr_time, true);
   de("length_cycle_g3", self_c.length_cycle_g3, true);
   de("n_warmup_cycles", self_c.n_warmup_cycles, true);
+  de("max_warmup_cycles", self_c.max_warmup_cycles, true);
   de("random_seed", self_c.random_seed, true);
   de("random_name", self_c.random_name, true);
   de("max_time", self_c.max_time, true);
@@ -172,6 +175,15 @@ static int synth_constructor_9708850a(PyObject *self, PyObject *args, PyObject *
   de("measure_state_hist", self_c.measure_state_hist, true);
   de("measure_g2w", self_c.measure_g2w, true);
   de("measure_g3w", self_c.measure_g3w, true);
+  de("measure_chi3", self_c.measure_chi3, true);
+  de("measure_chi4", self_c.measure_chi4, true);
+  de("dlr_wmax", self_c.dlr_wmax, true);
+  de("dlr_eps", self_c.dlr_eps, true);
+  de("dlr2d_compress_grid", self_c.dlr2d_compress_grid, true);
+  de("n_w_chi4_f", self_c.n_w_chi4_f, true);
+  de("n_w_chi4_b", self_c.n_w_chi4_b, true);
+  de("nfft_buf_size", self_c.nfft_buf_size, true);
+  de("nfft_tol", self_c.nfft_tol, true);
   de("imag_threshold", self_c.imag_threshold, true);
   de("det_init_size", self_c.det_init_size, true);
   de("det_n_operations_before_check", self_c.det_n_operations_before_check, true);
@@ -209,83 +221,107 @@ n_w_b_vertex : {par_7}, default=10
 
 n_w_f_vertex : {par_8}, default=10
 
-length_cycle : {par_9}, default=50
+length_cycle : {par_9}, default=-1
 
-length_cycle_g3 : {par_10}, default=0
+max_length_cycle : {par_10}, default=5000
 
-n_warmup_cycles : {par_11}, default=5000
+target_auto_corr_time : {par_11}, default=2.0
 
-random_seed : {par_12}, default=34788 + 928374 * mpi::communicator().rank()
+length_cycle_g3 : {par_12}, default=0
 
-random_name : {par_13}, default=""
+n_warmup_cycles : {par_13}, default=-1
 
-max_time : {par_14}, default=-1
+max_warmup_cycles : {par_14}, default=100000
 
-verbosity : {par_15}, default== 0 ? 3 : 0
+random_seed : {par_15}, default=34788
 
-move_insert_segment : {par_16}, default=true
+random_name : {par_16}, default=""
 
-move_remove_segment : {par_17}, default=true
+max_time : {par_17}, default=-1
 
-move_double_insert_segment : {par_18}, default=true
+verbosity : {par_18}, default== 0 ? 3 : 0
 
-move_double_remove_segment : {par_19}, default=true
+move_insert_segment : {par_19}, default=true
 
-move_move_segment : {par_20}, default=true
+move_remove_segment : {par_20}, default=true
 
-move_split_segment : {par_21}, default=true
+move_double_insert_segment : {par_21}, default=true
 
-move_regroup_segment : {par_22}, default=true
+move_double_remove_segment : {par_22}, default=true
 
-move_insert_spin_segment : {par_23}, default=true
+move_move_segment : {par_23}, default=true
 
-move_remove_spin_segment : {par_24}, default=true
+move_split_segment : {par_24}, default=true
 
-move_split_spin_segment : {par_25}, default=true
+move_regroup_segment : {par_25}, default=true
 
-move_regroup_spin_segment : {par_26}, default=true
+move_insert_spin_segment : {par_26}, default=true
 
-move_swap_spin_lines : {par_27}, default=true
+move_remove_spin_segment : {par_27}, default=true
 
-measure_pert_order : {par_28}, default=true
+move_split_spin_segment : {par_28}, default=true
 
-measure_G_tau : {par_29}, default=true
+move_regroup_spin_segment : {par_29}, default=true
 
-measure_F_tau : {par_30}, default=false
+move_swap_spin_lines : {par_30}, default=true
 
-measure_densities : {par_31}, default=true
+measure_pert_order : {par_31}, default=true
 
-measure_average_sign : {par_32}, default=true
+measure_G_tau : {par_32}, default=true
 
-measure_nn_static : {par_33}, default=false
+measure_F_tau : {par_33}, default=false
 
-measure_nn_tau : {par_34}, default=false
+measure_densities : {par_34}, default=true
 
-measure_nn_nu_dlr : {par_35}, default=false
+measure_average_sign : {par_35}, default=true
 
-measure_Sperp_tau : {par_36}, default=false
+measure_nn_static : {par_36}, default=false
 
-measure_state_hist : {par_37}, default=false
+measure_nn_tau : {par_37}, default=false
 
-measure_g2w : {par_38}, default=false
+measure_nn_nu_dlr : {par_38}, default=false
 
-measure_g3w : {par_39}, default=false
+measure_Sperp_tau : {par_39}, default=false
 
-imag_threshold : {par_40}, default=1.e-13
+measure_state_hist : {par_40}, default=false
 
-det_init_size : {par_41}, default=100
+measure_g2w : {par_41}, default=false
 
-det_n_operations_before_check : {par_42}, default=100
+measure_g3w : {par_42}, default=false
 
-det_precision_warning : {par_43}, default=1.e-8
+measure_chi3 : {par_43}, default=false
 
-det_precision_error : {par_44}, default=1.e-5
+measure_chi4 : {par_44}, default=false
 
-det_singular_threshold : {par_45}, default=-1
+dlr_wmax : {par_45}, default=10.0
 
-histogram_max_order : {par_46}, default=1000
+dlr_eps : {par_46}, default=1e-10
 
-visualize_config : {par_47}, default=false
+dlr2d_compress_grid : {par_47}, default=true
+
+n_w_chi4_f : {par_48}, default=10
+
+n_w_chi4_b : {par_49}, default=10
+
+nfft_buf_size : {par_50}, default=100000
+
+nfft_tol : {par_51}, default=1e-8
+
+imag_threshold : {par_52}, default=1.e-13
+
+det_init_size : {par_53}, default=100
+
+det_n_operations_before_check : {par_54}, default=100
+
+det_precision_warning : {par_55}, default=1.e-8
+
+det_precision_error : {par_56}, default=1.e-5
+
+det_singular_threshold : {par_57}, default=-1
+
+histogram_max_order : {par_58}, default=1000
+
+visualize_config : {par_59}, default=false
 
 )DOC",
                       "par",
@@ -298,6 +334,9 @@ visualize_config : {par_47}, default=false
                        c2py::python_typename<double>(),
                        c2py::python_typename<int>(),
                        c2py::python_typename<int>(),
+                       c2py::python_typename<int>(),
+                       c2py::python_typename<int>(),
+                       c2py::python_typename<double>(),
                        c2py::python_typename<int>(),
                        c2py::python_typename<int>(),
                        c2py::python_typename<int>(),
@@ -329,6 +368,15 @@ visualize_config : {par_47}, default=false
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
+                       c2py::python_typename<bool>(),
+                       c2py::python_typename<bool>(),
+                       c2py::python_typename<double>(),
+                       c2py::python_typename<double>(),
+                       c2py::python_typename<bool>(),
+                       c2py::python_typename<int>(),
+                       c2py::python_typename<int>(),
+                       c2py::python_typename<int>(),
+                       c2py::python_typename<double>(),
                        c2py::python_typename<double>(),
                        c2py::python_typename<int>(),
                        c2py::python_typename<int>(),
@@ -359,12 +407,22 @@ constexpr auto _c2py_doc_member_fb26f8b4 =
 constexpr auto _c2py_doc_member_807e0f18 =
    R"DOC(Number of fermionic M-frequency points on which to measure vertex functions.)DOC";
 constexpr auto _c2py_doc_member_14be584c = R"DOC(Number of QMC cycles.)DOC";
-constexpr auto _c2py_doc_member_70b576e5 = R"DOC(Length of a single QMC cycle.)DOC";
+constexpr auto _c2py_doc_member_70b576e5 =
+   R"DOC(Length of a single QMC cycle (-1: automatically determined from autocorrelation time))DOC";
+constexpr auto _c2py_doc_member_1132793a = R"DOC(Maximum allowed length_cycle when auto-determined (safety cap))DOC";
+constexpr auto _c2py_doc_member_17e70a88 =
+   R"DOC(Target autocorrelation time in units of length_cycle (used when length_cycle=-1))DOC";
 constexpr auto _c2py_doc_member_4cee6c28 =
    R"DOC(Number of QMC moves between two measurements of g3w (defaults to ``length_cycle``).
-Must be a multiple of ``length_cycle``.)DOC";
-constexpr auto _c2py_doc_member_fda38c0f = R"DOC(Number of cycles for thermalization.)DOC";
-constexpr auto _c2py_doc_member_f20d74b5 = R"DOC(Seed for random number generator.)DOC";
+Must be a multiple of ``length_cycle``; with length_cycle=-1 it is rounded to the nearest
+multiple of the auto-determined value.)DOC";
+constexpr auto _c2py_doc_member_fda38c0f =
+   R"DOC(Number of cycles for thermalization (-1: automatic convergence detection))DOC";
+constexpr auto _c2py_doc_member_2c57139b =
+   R"DOC(Maximum number of warmup cycles when using automatic warmup (safety cap))DOC";
+constexpr auto _c2py_doc_member_f20d74b5 =
+   R"DOC(Seed for random number generator, the same on every MPI rank (TRIQS's random_generator gives
+each rank its own stream, and throws if the ranks' seeds differ).)DOC";
 constexpr auto _c2py_doc_member_36d8a6c3 = R"DOC(Name of random number generator.)DOC";
 constexpr auto _c2py_doc_member_d3318c92 = R"DOC(Maximum runtime in seconds, use -1 to set infinite.)DOC";
 constexpr auto _c2py_doc_member_60f22021 = R"DOC(Verbosity level.)DOC";
@@ -393,6 +451,17 @@ constexpr auto _c2py_doc_member_e210e472 = R"DOC(Whether to measure :math:`\lang
 constexpr auto _c2py_doc_member_2d047c77 = R"DOC(Whether to measure state histograms.)DOC";
 constexpr auto _c2py_doc_member_58565711 = R"DOC(Whether to measure three-point correlation function.)DOC";
 constexpr auto _c2py_doc_member_585895a8 = R"DOC(Whether to measure four-point correlation function.)DOC";
+constexpr auto _c2py_doc_member_4ef9c042 =
+   R"DOC(Whether to measure chi3(nu1, nu2) on DLR2D mesh using NFFT (see measures/chi3))DOC";
+constexpr auto _c2py_doc_member_49f9b863 =
+   R"DOC(Whether to measure chi4(Omega, nu, nu') using NFFT (see measures/chi4))DOC";
+constexpr auto _c2py_doc_member_1934ff4a = R"DOC(DLR energy cutoff for chi3 DLR2D mesh)DOC";
+constexpr auto _c2py_doc_member_d917da5f = R"DOC(DLR precision for chi3 DLR2D mesh)DOC";
+constexpr auto _c2py_doc_member_80027646 = R"DOC(Whether to compress the DLR2D grid)DOC";
+constexpr auto _c2py_doc_member_7ff7dece = R"DOC(Number of fermionic Matsubara frequencies for chi4)DOC";
+constexpr auto _c2py_doc_member_83f7e51a = R"DOC(Number of bosonic Matsubara frequencies for chi4)DOC";
+constexpr auto _c2py_doc_member_bfad4368 = R"DOC(NFFT buffer size for chi3/chi4 measurements)DOC";
+constexpr auto _c2py_doc_member_24a0c6e6 = R"DOC(NFFT tolerance for chi3/chi4 measurements)DOC";
 constexpr auto _c2py_doc_member_74ea2d22 =
    R"DOC(Threshold below which the imaginary part of the local Hamiltonian h_loc0 is set to zero
 (CT-SEG uses a real h_loc0); above it the solver errors. Raise to accept a larger
@@ -419,8 +488,11 @@ static PyObject *prop_get_dict_9708850a(PyObject *self, void *) {
   dic["n_w_f_vertex"]                  = self_c.n_w_f_vertex;
   dic["n_cycles"]                      = self_c.n_cycles;
   dic["length_cycle"]                  = self_c.length_cycle;
+  dic["max_length_cycle"]              = self_c.max_length_cycle;
+  dic["target_auto_corr_time"]         = self_c.target_auto_corr_time;
   dic["length_cycle_g3"]               = self_c.length_cycle_g3;
   dic["n_warmup_cycles"]               = self_c.n_warmup_cycles;
+  dic["max_warmup_cycles"]             = self_c.max_warmup_cycles;
   dic["random_seed"]                   = self_c.random_seed;
   dic["random_name"]                   = self_c.random_name;
   dic["max_time"]                      = self_c.max_time;
@@ -449,6 +521,15 @@ static PyObject *prop_get_dict_9708850a(PyObject *self, void *) {
   dic["measure_state_hist"]            = self_c.measure_state_hist;
   dic["measure_g2w"]                   = self_c.measure_g2w;
   dic["measure_g3w"]                   = self_c.measure_g3w;
+  dic["measure_chi3"]                  = self_c.measure_chi3;
+  dic["measure_chi4"]                  = self_c.measure_chi4;
+  dic["dlr_wmax"]                      = self_c.dlr_wmax;
+  dic["dlr_eps"]                       = self_c.dlr_eps;
+  dic["dlr2d_compress_grid"]           = self_c.dlr2d_compress_grid;
+  dic["n_w_chi4_f"]                    = self_c.n_w_chi4_f;
+  dic["n_w_chi4_b"]                    = self_c.n_w_chi4_b;
+  dic["nfft_buf_size"]                 = self_c.nfft_buf_size;
+  dic["nfft_tol"]                      = self_c.nfft_tol;
   dic["imag_threshold"]                = self_c.imag_threshold;
   dic["det_init_size"]                 = self_c.det_init_size;
   dic["det_n_operations_before_check"] = self_c.det_n_operations_before_check;
@@ -481,10 +562,16 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_854eef0c>[] = {
                                                                                   _c2py_doc_member_14be584c),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::length_cycle, _c2py_cls_854eef0c>("length_cycle",
                                                                                       _c2py_doc_member_70b576e5),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::max_length_cycle, _c2py_cls_854eef0c>("max_length_cycle",
+                                                                                          _c2py_doc_member_1132793a),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::target_auto_corr_time, _c2py_cls_854eef0c>(
+      "target_auto_corr_time", _c2py_doc_member_17e70a88),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::length_cycle_g3, _c2py_cls_854eef0c>("length_cycle_g3",
                                                                                          _c2py_doc_member_4cee6c28),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::n_warmup_cycles, _c2py_cls_854eef0c>("n_warmup_cycles",
                                                                                          _c2py_doc_member_fda38c0f),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::max_warmup_cycles, _c2py_cls_854eef0c>("max_warmup_cycles",
+                                                                                           _c2py_doc_member_2c57139b),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::random_seed, _c2py_cls_854eef0c>("random_seed",
                                                                                      _c2py_doc_member_f20d74b5),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::random_name, _c2py_cls_854eef0c>("random_name",
@@ -541,6 +628,23 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_854eef0c>[] = {
                                                                                      _c2py_doc_member_58565711),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_g3w, _c2py_cls_854eef0c>("measure_g3w",
                                                                                      _c2py_doc_member_585895a8),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_chi3, _c2py_cls_854eef0c>("measure_chi3",
+                                                                                      _c2py_doc_member_4ef9c042),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_chi4, _c2py_cls_854eef0c>("measure_chi4",
+                                                                                      _c2py_doc_member_49f9b863),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::dlr_wmax, _c2py_cls_854eef0c>("dlr_wmax",
+                                                                                  _c2py_doc_member_1934ff4a),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::dlr_eps, _c2py_cls_854eef0c>("dlr_eps", _c2py_doc_member_d917da5f),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::dlr2d_compress_grid, _c2py_cls_854eef0c>("dlr2d_compress_grid",
+                                                                                             _c2py_doc_member_80027646),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::n_w_chi4_f, _c2py_cls_854eef0c>("n_w_chi4_f",
+                                                                                    _c2py_doc_member_7ff7dece),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::n_w_chi4_b, _c2py_cls_854eef0c>("n_w_chi4_b",
+                                                                                    _c2py_doc_member_83f7e51a),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::nfft_buf_size, _c2py_cls_854eef0c>("nfft_buf_size",
+                                                                                       _c2py_doc_member_bfad4368),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::nfft_tol, _c2py_cls_854eef0c>("nfft_tol",
+                                                                                  _c2py_doc_member_24a0c6e6),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::imag_threshold, _c2py_cls_854eef0c>("imag_threshold",
                                                                                         _c2py_doc_member_74ea2d22),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::det_init_size, _c2py_cls_854eef0c>("det_init_size",
@@ -594,12 +698,23 @@ static int synth_constructor_4842f0bc(PyObject *self, PyObject *args, PyObject *
   de("densities", self_c.densities, false);
   de("pert_order_Delta", self_c.pert_order_Delta, false);
   de("average_order_Delta", self_c.average_order_Delta, false);
+  de("average_order_Delta_error", self_c.average_order_Delta_error, false);
   de("pert_order_Jperp", self_c.pert_order_Jperp, false);
   de("average_order_Jperp", self_c.average_order_Jperp, false);
+  de("average_order_Jperp_error", self_c.average_order_Jperp_error, false);
   de("state_hist", self_c.state_hist, false);
   de("g2w", self_c.g2w, false);
   de("g3w", self_c.g3w, false);
+  de("chi3", self_c.chi3, false);
+  de("chi4", self_c.chi4, false);
+  de("auto_corr_time", self_c.auto_corr_time, true);
+  de("warmup_cycles_done", self_c.warmup_cycles_done, true);
+  de("length_cycle_used", self_c.length_cycle_used, true);
+  de("densities_errors", self_c.densities_errors, false);
+  de("nn_static_errors", self_c.nn_static_errors, false);
+  de("state_hist_errors", self_c.state_hist_errors, false);
   de("average_sign", self_c.average_sign, false);
+  de("average_sign_error", self_c.average_sign_error, false);
   return de.check();
 }
 
@@ -629,17 +744,39 @@ pert_order_Delta : {par_7}
 
 average_order_Delta : {par_8}
 
-pert_order_Jperp : {par_9}
+average_order_Delta_error : {par_9}
 
-average_order_Jperp : {par_10}
+pert_order_Jperp : {par_10}
 
-state_hist : {par_11}
+average_order_Jperp : {par_11}
 
-g2w : {par_12}
+average_order_Jperp_error : {par_12}
 
-g3w : {par_13}
+state_hist : {par_13}
 
-average_sign : {par_14}
+g2w : {par_14}
+
+g3w : {par_15}
+
+chi3 : {par_16}
+
+chi4 : {par_17}
+
+densities_errors : {par_18}
+
+nn_static_errors : {par_19}
+
+state_hist_errors : {par_20}
+
+average_sign : {par_21}
+
+average_sign_error : {par_22}
+
+auto_corr_time : {par_23}, default=0.0
+
+warmup_cycles_done : {par_24}, default=0
+
+length_cycle_used : {par_25}, default=0
 
 )DOC",
    "par",
@@ -658,8 +795,12 @@ average_sign : {par_14}
        std::map<std::string,
                 nda::basic_array<double, 1, nda::C_layout, 'A',
                                  nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>>>(),
-    c2py::python_typename<std::optional<std::vector<double>>>(), c2py::python_typename<std::optional<double>>(),
-    c2py::python_typename<std::optional<std::vector<double>>>(), c2py::python_typename<std::optional<double>>(),
+    c2py::python_typename<std::optional<std::vector<double>>>(),
+    c2py::python_typename<std::optional<double>>(),
+    c2py::python_typename<std::optional<double>>(),
+    c2py::python_typename<std::optional<std::vector<double>>>(),
+    c2py::python_typename<std::optional<double>>(),
+    c2py::python_typename<std::optional<double>>(),
     c2py::python_typename<std::optional<nda::basic_array<
        double, 1, nda::C_layout, 'V', nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>>(),
     c2py::python_typename<std::optional<triqs::gfs::block_gf<
@@ -667,7 +808,26 @@ average_sign : {par_14}
     c2py::python_typename<std::optional<
        triqs::gfs::block_gf<triqs::mesh::prod<triqs::mesh::imfreq, triqs::mesh::imfreq, triqs::mesh::imfreq>,
                             triqs::gfs::tensor_valued<4>, nda::C_layout, 2>>>(),
-    c2py::python_typename<double>()});
+    c2py::python_typename<std::optional<
+       triqs::gfs::block_gf<triqs::mesh::dlr2d_imfreq, triqs::gfs::tensor_valued<4>, nda::C_layout, 2>>>(),
+    c2py::python_typename<std::optional<
+       triqs::gfs::block_gf<triqs::mesh::prod<triqs::mesh::imfreq, triqs::mesh::imfreq, triqs::mesh::imfreq>,
+                            triqs::gfs::tensor_valued<4>, nda::C_layout, 2>>>(),
+    c2py::python_typename<std::optional<
+       std::map<std::string,
+                nda::basic_array<double, 1, nda::C_layout, 'A',
+                                 nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>>>(),
+    c2py::python_typename<std::optional<
+       std::map<std::pair<std::string, std::string>,
+                nda::basic_array<double, 2, nda::C_layout, 'M',
+                                 nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>>>(),
+    c2py::python_typename<std::optional<nda::basic_array<
+       double, 1, nda::C_layout, 'V', nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>>(),
+    c2py::python_typename<double>(),
+    c2py::python_typename<std::optional<double>>(),
+    c2py::python_typename<double>(),
+    c2py::python_typename<int64_t>(),
+    c2py::python_typename<int>()});
 
 // ----- Method table ----
 // clang-format off
@@ -692,30 +852,55 @@ constexpr auto _c2py_doc_member_cecc8cd5 =
 constexpr auto _c2py_doc_member_ddddb62a = R"DOC(Density per color, organized by blocks.)DOC";
 constexpr auto _c2py_doc_member_fe3eb8e5 = R"DOC(Delta perturbation order histogram.)DOC";
 constexpr auto _c2py_doc_member_3a5db50b = R"DOC(Average Delta perturbation order.)DOC";
+constexpr auto _c2py_doc_member_de71384a = R"DOC(Error bar for average Delta perturbation order.)DOC";
 constexpr auto _c2py_doc_member_496ab5b0 = R"DOC(Jperp perturbation order histogram.)DOC";
 constexpr auto _c2py_doc_member_8b359046 = R"DOC(Average Jperp perturbation order.)DOC";
+constexpr auto _c2py_doc_member_2120bda3 = R"DOC(Error bar for average Jperp perturbation order.)DOC";
 constexpr auto _c2py_doc_member_22c7a238 = R"DOC(State histogram.)DOC";
 constexpr auto _c2py_doc_member_6a60b494 = R"DOC(Three-point correlation function.)DOC";
 constexpr auto _c2py_doc_member_6a5e75fd = R"DOC(Four-point correlation function.)DOC";
+constexpr auto _c2py_doc_member_a51ac15d = R"DOC(Three-point function chi3(nu1, nu2) on DLR2D fermionic mesh)DOC";
+constexpr auto _c2py_doc_member_9e1ab658 =
+   R"DOC(Four-point function chi4(Omega, nu, nu') on mixed bosonic-fermionic mesh)DOC";
+constexpr auto _c2py_doc_member_1b9e4134 = R"DOC(Auto-correlation time)DOC";
+constexpr auto _c2py_doc_member_2b59fcd1 = R"DOC(Number of warmup cycles actually performed)DOC";
+constexpr auto _c2py_doc_member_9c6de495 =
+   R"DOC(The length_cycle value used during accumulation (after auto-determination))DOC";
+constexpr auto _c2py_doc_member_39c83484 = R"DOC(Error bars for densities, organized by blocks.)DOC";
+constexpr auto _c2py_doc_member_f0511981 =
+   R"DOC(Error bars for density-density static correlations, organized by block pairs.)DOC";
+constexpr auto _c2py_doc_member_6f97f6e6 = R"DOC(Error bars for state histogram.)DOC";
 constexpr auto _c2py_doc_member_02f5ab2b = R"DOC(Average sign.)DOC";
+constexpr auto _c2py_doc_member_d446f32a = R"DOC(Error bar for average sign.)DOC";
 static PyObject *prop_get_dict_4842f0bc(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_361be08a> *)self)->_c);
   c2py::pydict dic;
-  dic["G_tau"]               = self_c.G_tau;
-  dic["F_tau"]               = self_c.F_tau;
-  dic["nn_tau"]              = self_c.nn_tau;
-  dic["nn_nu_dlr"]           = self_c.nn_nu_dlr;
-  dic["Sperp_tau"]           = self_c.Sperp_tau;
-  dic["nn_static"]           = self_c.nn_static;
-  dic["densities"]           = self_c.densities;
-  dic["pert_order_Delta"]    = self_c.pert_order_Delta;
-  dic["average_order_Delta"] = self_c.average_order_Delta;
-  dic["pert_order_Jperp"]    = self_c.pert_order_Jperp;
-  dic["average_order_Jperp"] = self_c.average_order_Jperp;
-  dic["state_hist"]          = self_c.state_hist;
-  dic["g2w"]                 = self_c.g2w;
-  dic["g3w"]                 = self_c.g3w;
-  dic["average_sign"]        = self_c.average_sign;
+  dic["G_tau"]                     = self_c.G_tau;
+  dic["F_tau"]                     = self_c.F_tau;
+  dic["nn_tau"]                    = self_c.nn_tau;
+  dic["nn_nu_dlr"]                 = self_c.nn_nu_dlr;
+  dic["Sperp_tau"]                 = self_c.Sperp_tau;
+  dic["nn_static"]                 = self_c.nn_static;
+  dic["densities"]                 = self_c.densities;
+  dic["pert_order_Delta"]          = self_c.pert_order_Delta;
+  dic["average_order_Delta"]       = self_c.average_order_Delta;
+  dic["average_order_Delta_error"] = self_c.average_order_Delta_error;
+  dic["pert_order_Jperp"]          = self_c.pert_order_Jperp;
+  dic["average_order_Jperp"]       = self_c.average_order_Jperp;
+  dic["average_order_Jperp_error"] = self_c.average_order_Jperp_error;
+  dic["state_hist"]                = self_c.state_hist;
+  dic["g2w"]                       = self_c.g2w;
+  dic["g3w"]                       = self_c.g3w;
+  dic["chi3"]                      = self_c.chi3;
+  dic["chi4"]                      = self_c.chi4;
+  dic["auto_corr_time"]            = self_c.auto_corr_time;
+  dic["warmup_cycles_done"]        = self_c.warmup_cycles_done;
+  dic["length_cycle_used"]         = self_c.length_cycle_used;
+  dic["densities_errors"]          = self_c.densities_errors;
+  dic["nn_static_errors"]          = self_c.nn_static_errors;
+  dic["state_hist_errors"]         = self_c.state_hist_errors;
+  dic["average_sign"]              = self_c.average_sign;
+  dic["average_sign_error"]        = self_c.average_sign_error;
   return dic.new_ref();
 }
 
@@ -738,16 +923,36 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_361be08a>[] = {
                                                                                           _c2py_doc_member_fe3eb8e5),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_order_Delta, _c2py_cls_361be08a>("average_order_Delta",
                                                                                              _c2py_doc_member_3a5db50b),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_order_Delta_error, _c2py_cls_361be08a>(
+      "average_order_Delta_error", _c2py_doc_member_de71384a),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::pert_order_Jperp, _c2py_cls_361be08a>("pert_order_Jperp",
                                                                                           _c2py_doc_member_496ab5b0),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_order_Jperp, _c2py_cls_361be08a>("average_order_Jperp",
                                                                                              _c2py_doc_member_8b359046),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_order_Jperp_error, _c2py_cls_361be08a>(
+      "average_order_Jperp_error", _c2py_doc_member_2120bda3),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::state_hist, _c2py_cls_361be08a>("state_hist",
                                                                                     _c2py_doc_member_22c7a238),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::g2w, _c2py_cls_361be08a>("g2w", _c2py_doc_member_6a60b494),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::g3w, _c2py_cls_361be08a>("g3w", _c2py_doc_member_6a5e75fd),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::chi3, _c2py_cls_361be08a>("chi3", _c2py_doc_member_a51ac15d),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::chi4, _c2py_cls_361be08a>("chi4", _c2py_doc_member_9e1ab658),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::auto_corr_time, _c2py_cls_361be08a>("auto_corr_time",
+                                                                                        _c2py_doc_member_1b9e4134),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::warmup_cycles_done, _c2py_cls_361be08a>("warmup_cycles_done",
+                                                                                            _c2py_doc_member_2b59fcd1),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::length_cycle_used, _c2py_cls_361be08a>("length_cycle_used",
+                                                                                           _c2py_doc_member_9c6de495),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::densities_errors, _c2py_cls_361be08a>("densities_errors",
+                                                                                          _c2py_doc_member_39c83484),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::nn_static_errors, _c2py_cls_361be08a>("nn_static_errors",
+                                                                                          _c2py_doc_member_f0511981),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::state_hist_errors, _c2py_cls_361be08a>("state_hist_errors",
+                                                                                           _c2py_doc_member_6f97f6e6),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_sign, _c2py_cls_361be08a>("average_sign",
                                                                                       _c2py_doc_member_02f5ab2b),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::average_sign_error, _c2py_cls_361be08a>("average_sign_error",
+                                                                                            _c2py_doc_member_d446f32a),
    {"__dict__", (getter)prop_get_dict_4842f0bc, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
