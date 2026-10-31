@@ -142,6 +142,16 @@ namespace triqs_ctseg {
     /// Whether to measure \f$ F(\tau) \f$.
     bool measure_F_tau = false;
 
+    /// Whether to measure \f$ G(i\nu) \f$ directly in Matsubara frequencies, using NFFT (see measures/G_F_iw).
+    bool measure_G_iw = false;
+
+    /// Whether to measure \f$ F(i\nu) \f$ along with \f$ G(i\nu) \f$ (needs a rotationally invariant interaction, as F(tau)).
+    bool measure_F_iw = false;
+
+    /// Number of positive fermionic Matsubara frequencies of \f$ G(i\nu) \f$ / \f$ F(i\nu) \f$ (0: cover every
+    /// frequency of the chi3 DLR2D mesh and the DLR nodes of dlr_wmax, dlr_eps).
+    int n_iw_G = 0;
+
     /// Whether to measure densities.
     bool measure_densities = true;
 
@@ -190,10 +200,10 @@ namespace triqs_ctseg {
     /// Number of bosonic Matsubara frequencies for chi4
     int n_w_chi4_b = 10;
 
-    /// NFFT buffer size for chi3/chi4 measurements
+    /// NFFT buffer size for G_iw/chi3/chi4 measurements
     int nfft_buf_size = 100000;
 
-    /// NFFT tolerance for chi3/chi4 measurements
+    /// NFFT tolerance for G_iw/chi3/chi4 measurements
     double nfft_tol = 1e-8;
 
     // -------- Misc parameters --------------

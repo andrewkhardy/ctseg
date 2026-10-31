@@ -22,6 +22,7 @@ set(all_tests
   ./solve_generic_dlr_dynamical_U
   ./solve_density
   ./chi3_validation
+  ./G_F_iw
 )
 
 foreach(test ${all_tests})

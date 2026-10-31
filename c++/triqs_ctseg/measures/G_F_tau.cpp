@@ -83,7 +83,11 @@ namespace triqs_ctseg::measures {
 
   // -------------------------------------
 
-  double G_F_tau::fprefactor(long const &block, std::pair<tau_t, long> const &y) {
+  double G_F_tau::fprefactor(long const &block, std::pair<tau_t, long> const &y) { return F_prefactor(wdata, config, block, y); }
+
+  // -------------------------------------
+
+  double F_prefactor(work_data_t const &wdata, configuration_t const &config, long block, std::pair<tau_t, long> const &y) {
     int color    = wdata.block_to_color(block, y.second);
     double I_tau = 0;
     for (auto const &[c, sl] : itertools::enumerate(config.seglists)) {

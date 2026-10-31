@@ -7,6 +7,7 @@
 #pragma once
 
 #include "./measures/G_F_tau.hpp"
+#include "./measures/G_F_iw.hpp"
 #include "./measures/nn_tau.hpp"
 #include "./measures/nn_nu_dlr.hpp"
 #include "./measures/Sperp_tau.hpp"

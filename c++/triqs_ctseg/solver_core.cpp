@@ -321,11 +321,12 @@ namespace triqs_ctseg {
     if (p.measure_g2w || p.measure_g3w)
       CTQMC.add_measure(measures::four_point{p, wdata, config, results}, "Four-point correlation function");
 #ifdef TRIQS_WITH_NFFT
+    if (p.measure_G_iw || p.measure_F_iw) CTQMC.add_measure(measures::G_F_iw{p, wdata, config, results}, "G(i nu)/F(i nu)");
     if (p.measure_chi3) CTQMC.add_measure(measures::chi3{p, wdata, config, results}, "chi3");
     if (p.measure_chi4) CTQMC.add_measure(measures::chi4{p, wdata, config, results}, "chi4");
 #else
-    if (p.measure_chi3 || p.measure_chi4)
-      TRIQS_RUNTIME_ERROR << "chi3/chi4 measurements require TRIQS to be built with -DTRIQS_WITH_NFFT=ON";
+    if (p.measure_G_iw || p.measure_F_iw || p.measure_chi3 || p.measure_chi4)
+      TRIQS_RUNTIME_ERROR << "G_iw/F_iw/chi3/chi4 measurements require TRIQS to be built with -DTRIQS_WITH_NFFT=ON";
 #endif
     if (p.visualize_config) CTQMC.add_measure(measures::visualize_config{config}, "Visualizing configurations");
 

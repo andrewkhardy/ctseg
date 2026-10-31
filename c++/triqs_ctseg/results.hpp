@@ -22,6 +22,12 @@ namespace triqs_ctseg {
     /// Self-energy improved estimator \f$ F(\tau) \f$.
     std::optional<block_gf<imtime>> F_tau;
 
+    /// Single-particle Green's function \f$ G(i\nu) \f$, measured directly in Matsubara frequencies (NFFT).
+    std::optional<block_gf<imfreq>> G_iw;
+
+    /// Self-energy improved estimator \f$ F(i\nu) \f$, measured directly in Matsubara frequencies (NFFT).
+    std::optional<block_gf<imfreq>> F_iw;
+
     /// Density-density time correlation function \f$ \langle n_a(\tau) n_b(0) \rangle \f$.
     std::optional<block2_gf<imtime>> nn_tau;
 

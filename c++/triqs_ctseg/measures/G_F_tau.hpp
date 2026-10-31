@@ -11,6 +11,9 @@
 
 namespace triqs_ctseg::measures {
 
+  /// Factor of the improved estimator F at the c^dagger y = (time, index in block) of block ``block`` (shared by G_F_tau and G_F_iw)
+  double F_prefactor(work_data_t const &wdata, configuration_t const &config, long block, std::pair<tau_t, long> const &y);
+
   struct G_F_tau {
 
     work_data_t const &wdata;
