@@ -166,6 +166,9 @@ static int synth_constructor_9708850a(PyObject *self, PyObject *args, PyObject *
   de("measure_pert_order", self_c.measure_pert_order, true);
   de("measure_G_tau", self_c.measure_G_tau, true);
   de("measure_F_tau", self_c.measure_F_tau, true);
+  de("measure_G_iw", self_c.measure_G_iw, true);
+  de("measure_F_iw", self_c.measure_F_iw, true);
+  de("n_iw_G", self_c.n_iw_G, true);
   de("measure_densities", self_c.measure_densities, true);
   de("measure_average_sign", self_c.measure_average_sign, true);
   de("measure_nn_static", self_c.measure_nn_static, true);
@@ -271,57 +274,63 @@ measure_G_tau : {par_32}, default=true
 
 measure_F_tau : {par_33}, default=false
 
-measure_densities : {par_34}, default=true
+measure_G_iw : {par_34}, default=false
 
-measure_average_sign : {par_35}, default=true
+measure_F_iw : {par_35}, default=false
 
-measure_nn_static : {par_36}, default=false
+n_iw_G : {par_36}, default=0
 
-measure_nn_tau : {par_37}, default=false
+measure_densities : {par_37}, default=true
 
-measure_nn_nu_dlr : {par_38}, default=false
+measure_average_sign : {par_38}, default=true
 
-measure_Sperp_tau : {par_39}, default=false
+measure_nn_static : {par_39}, default=false
 
-measure_state_hist : {par_40}, default=false
+measure_nn_tau : {par_40}, default=false
 
-measure_g2w : {par_41}, default=false
+measure_nn_nu_dlr : {par_41}, default=false
 
-measure_g3w : {par_42}, default=false
+measure_Sperp_tau : {par_42}, default=false
 
-measure_chi3 : {par_43}, default=false
+measure_state_hist : {par_43}, default=false
 
-measure_chi4 : {par_44}, default=false
+measure_g2w : {par_44}, default=false
 
-dlr_wmax : {par_45}, default=10.0
+measure_g3w : {par_45}, default=false
 
-dlr_eps : {par_46}, default=1e-10
+measure_chi3 : {par_46}, default=false
 
-dlr2d_compress_grid : {par_47}, default=true
+measure_chi4 : {par_47}, default=false
 
-n_w_chi4_f : {par_48}, default=10
+dlr_wmax : {par_48}, default=10.0
 
-n_w_chi4_b : {par_49}, default=10
+dlr_eps : {par_49}, default=1e-10
 
-nfft_buf_size : {par_50}, default=100000
+dlr2d_compress_grid : {par_50}, default=true
 
-nfft_tol : {par_51}, default=1e-8
+n_w_chi4_f : {par_51}, default=10
 
-imag_threshold : {par_52}, default=1.e-13
+n_w_chi4_b : {par_52}, default=10
 
-det_init_size : {par_53}, default=100
+nfft_buf_size : {par_53}, default=100000
 
-det_n_operations_before_check : {par_54}, default=100
+nfft_tol : {par_54}, default=1e-8
 
-det_precision_warning : {par_55}, default=1.e-8
+imag_threshold : {par_55}, default=1.e-13
 
-det_precision_error : {par_56}, default=1.e-5
+det_init_size : {par_56}, default=100
 
-det_singular_threshold : {par_57}, default=-1
+det_n_operations_before_check : {par_57}, default=100
 
-histogram_max_order : {par_58}, default=1000
+det_precision_warning : {par_58}, default=1.e-8
 
-visualize_config : {par_59}, default=false
+det_precision_error : {par_59}, default=1.e-5
+
+det_singular_threshold : {par_60}, default=-1
+
+histogram_max_order : {par_61}, default=1000
+
+visualize_config : {par_62}, default=false
 
 )DOC",
                       "par",
@@ -359,6 +368,9 @@ visualize_config : {par_59}, default=false
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
+                       c2py::python_typename<bool>(),
+                       c2py::python_typename<bool>(),
+                       c2py::python_typename<int>(),
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
                        c2py::python_typename<bool>(),
@@ -442,6 +454,13 @@ constexpr auto _c2py_doc_member_abed454f =
    R"DOC(Whether to measure the perturbation order histograms (order in Delta and Jperp).)DOC";
 constexpr auto _c2py_doc_member_5c2ce6b3 = R"DOC(Whether to measure :math:`G(\tau)`.)DOC";
 constexpr auto _c2py_doc_member_b49a0194 = R"DOC(Whether to measure :math:`F(\tau)`.)DOC";
+constexpr auto _c2py_doc_member_3e935353 =
+   R"DOC(Whether to measure :math:`G(i\nu)` directly in Matsubara frequencies, using NFFT (see measures/G_F_iw).)DOC";
+constexpr auto _c2py_doc_member_ce0f9d42 =
+   R"DOC(Whether to measure :math:`F(i\nu)` along with :math:`G(i\nu)` (needs a rotationally invariant interaction, as F(tau)).)DOC";
+constexpr auto _c2py_doc_member_5f869b0d =
+   R"DOC(Number of positive fermionic Matsubara frequencies of :math:`G(i\nu)` / :math:`F(i\nu)` (0: cover every
+frequency of the chi3 DLR2D mesh and the DLR nodes of dlr_wmax, dlr_eps).)DOC";
 constexpr auto _c2py_doc_member_a21447db = R"DOC(Whether to measure densities.)DOC";
 constexpr auto _c2py_doc_member_01ec2634 = R"DOC(Whether to measure the average sign.)DOC";
 constexpr auto _c2py_doc_member_ba037394 = R"DOC(Whether to measure :math:`\langle n(0) n(0) \rangle`.)DOC";
@@ -460,8 +479,8 @@ constexpr auto _c2py_doc_member_d917da5f = R"DOC(DLR precision for chi3 DLR2D me
 constexpr auto _c2py_doc_member_80027646 = R"DOC(Whether to compress the DLR2D grid)DOC";
 constexpr auto _c2py_doc_member_7ff7dece = R"DOC(Number of fermionic Matsubara frequencies for chi4)DOC";
 constexpr auto _c2py_doc_member_83f7e51a = R"DOC(Number of bosonic Matsubara frequencies for chi4)DOC";
-constexpr auto _c2py_doc_member_bfad4368 = R"DOC(NFFT buffer size for chi3/chi4 measurements)DOC";
-constexpr auto _c2py_doc_member_24a0c6e6 = R"DOC(NFFT tolerance for chi3/chi4 measurements)DOC";
+constexpr auto _c2py_doc_member_bfad4368 = R"DOC(NFFT buffer size for G_iw/chi3/chi4 measurements)DOC";
+constexpr auto _c2py_doc_member_24a0c6e6 = R"DOC(NFFT tolerance for G_iw/chi3/chi4 measurements)DOC";
 constexpr auto _c2py_doc_member_74ea2d22 =
    R"DOC(Threshold below which the imaginary part of the local Hamiltonian h_loc0 is set to zero
 (CT-SEG uses a real h_loc0); above it the solver errors. Raise to accept a larger
@@ -512,6 +531,9 @@ static PyObject *prop_get_dict_9708850a(PyObject *self, void *) {
   dic["measure_pert_order"]            = self_c.measure_pert_order;
   dic["measure_G_tau"]                 = self_c.measure_G_tau;
   dic["measure_F_tau"]                 = self_c.measure_F_tau;
+  dic["measure_G_iw"]                  = self_c.measure_G_iw;
+  dic["measure_F_iw"]                  = self_c.measure_F_iw;
+  dic["n_iw_G"]                        = self_c.n_iw_G;
   dic["measure_densities"]             = self_c.measure_densities;
   dic["measure_average_sign"]          = self_c.measure_average_sign;
   dic["measure_nn_static"]             = self_c.measure_nn_static;
@@ -610,6 +632,11 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_854eef0c>[] = {
                                                                                        _c2py_doc_member_5c2ce6b3),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_F_tau, _c2py_cls_854eef0c>("measure_F_tau",
                                                                                        _c2py_doc_member_b49a0194),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_G_iw, _c2py_cls_854eef0c>("measure_G_iw",
+                                                                                      _c2py_doc_member_3e935353),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_F_iw, _c2py_cls_854eef0c>("measure_F_iw",
+                                                                                      _c2py_doc_member_ce0f9d42),
+   c2py::getsetdef_from_member<&_c2py_cls_854eef0c::n_iw_G, _c2py_cls_854eef0c>("n_iw_G", _c2py_doc_member_5f869b0d),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_densities, _c2py_cls_854eef0c>("measure_densities",
                                                                                            _c2py_doc_member_a21447db),
    c2py::getsetdef_from_member<&_c2py_cls_854eef0c::measure_average_sign, _c2py_cls_854eef0c>(
@@ -691,6 +718,8 @@ static int synth_constructor_4842f0bc(PyObject *self, PyObject *args, PyObject *
   auto &self_c = *(((c2py::wrap<_c2py_cls_361be08a> *)self)->_c);
   de("G_tau", self_c.G_tau, false);
   de("F_tau", self_c.F_tau, false);
+  de("G_iw", self_c.G_iw, false);
+  de("F_iw", self_c.F_iw, false);
   de("nn_tau", self_c.nn_tau, false);
   de("nn_nu_dlr", self_c.nn_nu_dlr, false);
   de("Sperp_tau", self_c.Sperp_tau, false);
@@ -730,58 +759,64 @@ G_tau : {par_0}
 
 F_tau : {par_1}
 
-nn_tau : {par_2}
+G_iw : {par_2}
 
-nn_nu_dlr : {par_3}
+F_iw : {par_3}
 
-Sperp_tau : {par_4}
+nn_tau : {par_4}
 
-nn_static : {par_5}
+nn_nu_dlr : {par_5}
 
-densities : {par_6}
+Sperp_tau : {par_6}
 
-pert_order_Delta : {par_7}
+nn_static : {par_7}
 
-average_order_Delta : {par_8}
+densities : {par_8}
 
-average_order_Delta_error : {par_9}
+pert_order_Delta : {par_9}
 
-pert_order_Jperp : {par_10}
+average_order_Delta : {par_10}
 
-average_order_Jperp : {par_11}
+average_order_Delta_error : {par_11}
 
-average_order_Jperp_error : {par_12}
+pert_order_Jperp : {par_12}
 
-state_hist : {par_13}
+average_order_Jperp : {par_13}
 
-g2w : {par_14}
+average_order_Jperp_error : {par_14}
 
-g3w : {par_15}
+state_hist : {par_15}
 
-chi3 : {par_16}
+g2w : {par_16}
 
-chi4 : {par_17}
+g3w : {par_17}
 
-densities_errors : {par_18}
+chi3 : {par_18}
 
-nn_static_errors : {par_19}
+chi4 : {par_19}
 
-state_hist_errors : {par_20}
+densities_errors : {par_20}
 
-average_sign : {par_21}
+nn_static_errors : {par_21}
 
-average_sign_error : {par_22}
+state_hist_errors : {par_22}
 
-auto_corr_time : {par_23}, default=0.0
+average_sign : {par_23}
 
-warmup_cycles_done : {par_24}, default=0
+average_sign_error : {par_24}
 
-length_cycle_used : {par_25}, default=0
+auto_corr_time : {par_25}, default=0.0
+
+warmup_cycles_done : {par_26}, default=0
+
+length_cycle_used : {par_27}, default=0
 
 )DOC",
    "par",
    {c2py::python_typename<triqs::gfs::block_gf<triqs::mesh::imtime>>(),
     c2py::python_typename<std::optional<triqs::gfs::block_gf<triqs::mesh::imtime>>>(),
+    c2py::python_typename<std::optional<triqs::gfs::block_gf<triqs::mesh::imfreq>>>(),
+    c2py::python_typename<std::optional<triqs::gfs::block_gf<triqs::mesh::imfreq>>>(),
     c2py::python_typename<
        std::optional<triqs::gfs::block_gf<triqs::mesh::imtime, triqs::gfs::matrix_valued, nda::C_layout, 2>>>(),
     c2py::python_typename<
@@ -841,6 +876,10 @@ template <> PyMethodDef c2py::tp_methods<_c2py_cls_361be08a>[] = {
 
 constexpr auto _c2py_doc_member_ce4be67a = R"DOC(Single-particle Green's function :math:`G(\tau)`.)DOC";
 constexpr auto _c2py_doc_member_f42eee39 = R"DOC(Self-energy improved estimator :math:`F(\tau)`.)DOC";
+constexpr auto _c2py_doc_member_db55b818 =
+   R"DOC(Single-particle Green's function :math:`G(i\nu)`, measured directly in Matsubara frequencies (NFFT).)DOC";
+constexpr auto _c2py_doc_member_39b030d9 =
+   R"DOC(Self-energy improved estimator :math:`F(i\nu)`, measured directly in Matsubara frequencies (NFFT).)DOC";
 constexpr auto _c2py_doc_member_6316ab9f =
    R"DOC(Density-density time correlation function :math:`\langle n_a(\tau) n_b(0) \rangle`.)DOC";
 constexpr auto _c2py_doc_member_ee202de7 =
@@ -877,6 +916,8 @@ static PyObject *prop_get_dict_4842f0bc(PyObject *self, void *) {
   c2py::pydict dic;
   dic["G_tau"]                     = self_c.G_tau;
   dic["F_tau"]                     = self_c.F_tau;
+  dic["G_iw"]                      = self_c.G_iw;
+  dic["F_iw"]                      = self_c.F_iw;
   dic["nn_tau"]                    = self_c.nn_tau;
   dic["nn_nu_dlr"]                 = self_c.nn_nu_dlr;
   dic["Sperp_tau"]                 = self_c.Sperp_tau;
@@ -910,6 +951,8 @@ template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_361be08a>[] = {
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::G_tau, _c2py_cls_361be08a>("G_tau", _c2py_doc_member_ce4be67a),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::F_tau, _c2py_cls_361be08a>("F_tau", _c2py_doc_member_f42eee39),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::G_iw, _c2py_cls_361be08a>("G_iw", _c2py_doc_member_db55b818),
+   c2py::getsetdef_from_member<&_c2py_cls_361be08a::F_iw, _c2py_cls_361be08a>("F_iw", _c2py_doc_member_39b030d9),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::nn_tau, _c2py_cls_361be08a>("nn_tau", _c2py_doc_member_6316ab9f),
    c2py::getsetdef_from_member<&_c2py_cls_361be08a::nn_nu_dlr, _c2py_cls_361be08a>("nn_nu_dlr",
                                                                                    _c2py_doc_member_ee202de7),
