@@ -40,6 +40,9 @@ namespace triqs_ctseg {
     h5_write(grp, "g2w", c.g2w);
     h5_write(grp, "g3w", c.g3w);
     h5_write(grp, "chi3", c.chi3);
+    h5_write(grp, "Lambda_ch", c.Lambda_ch);
+    h5_write(grp, "Lambda_sp", c.Lambda_sp);
+    h5_write(grp, "vertex3_terms", c.vertex3_terms);
     h5_write(grp, "chi4", c.chi4);
   }
 
@@ -76,6 +79,9 @@ namespace triqs_ctseg {
     h5_read(grp, "g2w", c.g2w);
     h5_read(grp, "g3w", c.g3w);
     h5_read(grp, "chi3", c.chi3);
+    h5::try_read(grp, "Lambda_ch", c.Lambda_ch);
+    h5::try_read(grp, "Lambda_sp", c.Lambda_sp);
+    h5::try_read(grp, "vertex3_terms", c.vertex3_terms);
     h5_read(grp, "chi4", c.chi4);
   }
 

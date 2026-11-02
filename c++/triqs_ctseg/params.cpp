@@ -83,6 +83,8 @@ namespace triqs_ctseg {
     h5_write(grp, "measure_g2w", c.measure_g2w);
     h5_write(grp, "measure_g3w", c.measure_g3w);
     h5_write(grp, "measure_chi3", c.measure_chi3);
+    h5_write(grp, "measure_vertex3", c.measure_vertex3);
+    h5_write(grp, "measure_vertex3_terms", c.measure_vertex3_terms);
     h5_write(grp, "measure_chi4", c.measure_chi4);
     h5_write(grp, "dlr_wmax", c.dlr_wmax);
     h5_write(grp, "dlr_eps", c.dlr_eps);
@@ -152,6 +154,8 @@ namespace triqs_ctseg {
     h5_read(grp, "measure_g2w", c.measure_g2w);
     h5_read(grp, "measure_g3w", c.measure_g3w);
     h5::try_read(grp, "measure_chi3", c.measure_chi3);
+    h5::try_read(grp, "measure_vertex3", c.measure_vertex3);
+    h5::try_read(grp, "measure_vertex3_terms", c.measure_vertex3_terms);
     h5::try_read(grp, "measure_chi4", c.measure_chi4);
     h5::try_read(grp, "dlr_wmax", c.dlr_wmax);
     h5::try_read(grp, "dlr_eps", c.dlr_eps);

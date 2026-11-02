@@ -18,5 +18,6 @@
 #include "./measures/state_hist.hpp"
 #include "./measures/four_point.hpp"
 #include "./measures/chi3.hpp"
+#include "./measures/vertex3.hpp"
 #include "./measures/chi4.hpp"
 #include "./measures/visualize_config.hpp"

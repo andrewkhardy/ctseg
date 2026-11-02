@@ -182,6 +182,13 @@ namespace triqs_ctseg {
     /// Whether to measure chi3(nu1, nu2) on DLR2D mesh using NFFT (see measures/chi3)
     bool measure_chi3 = false;
 
+    /// Whether to measure the three-leg vertex Lambda^ch, Lambda^sp (z component) on the chi3 DLR2D mesh, from improved
+    /// estimators, single orbital only (see measures/vertex3)
+    bool measure_vertex3 = false;
+
+    /// With measure_vertex3, also store the channel-projected chi3, eta, etabar, zeta it is assembled from (vertex3_terms)
+    bool measure_vertex3_terms = false;
+
     /// Whether to measure chi4(Omega, nu, nu') using NFFT (see measures/chi4)
     bool measure_chi4 = false;
 

@@ -73,6 +73,15 @@ namespace triqs_ctseg {
     /// Three-point function chi3(nu1, nu2) on DLR2D fermionic mesh
     std::optional<block2_gf<dlr2d_imfreq, tensor_valued<4>>> chi3;
 
+    /// Three-leg vertex of the charge channel on the chi3 DLR2D mesh (measure_vertex3)
+    std::optional<gf<dlr2d_imfreq, scalar_valued>> Lambda_ch;
+
+    /// Three-leg vertex of the spin channel (z component) on the chi3 DLR2D mesh (measure_vertex3)
+    std::optional<gf<dlr2d_imfreq, scalar_valued>> Lambda_sp;
+
+    /// Channel-projected chi3, eta, etabar, zeta the vertices are assembled from, keys "<name>_<ch|sp>" (measure_vertex3_terms)
+    std::optional<std::map<std::string, gf<dlr2d_imfreq, scalar_valued>>> vertex3_terms;
+
     /// Four-point function chi4(Omega, nu, nu') on mixed bosonic-fermionic mesh
     std::optional<block2_gf<prod<imfreq, imfreq, imfreq>, tensor_valued<4>>> chi4;
 
