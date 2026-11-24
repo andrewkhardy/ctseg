@@ -52,6 +52,7 @@ def _prepare_solver(
     h_int,
     solve_density_only=False,
     input_is_dlr=True,
+    raw=False,
     **solver_interface_params,
 ):
     """Prepare the CT-SEG solver instance and split parameters into solver/post-processing.
@@ -67,10 +68,11 @@ def _prepare_solver(
     n_tau = solver_params.pop('n_tau', 10001)
     n_tau_bosonic = solver_params.pop('n_tau_bosonic', n_tau)
 
-    solver_params['measure_densities'] = True
-    solver_params['measure_G_tau'] = not solve_density_only
-    solver_params['measure_F_tau'] = not solve_density_only
-    solver_params['measure_nn_tau'] = not solve_density_only
+    if not raw:  # what the post-processing reads; a raw run keeps the solver's defaults and what is asked
+        solver_params['measure_densities'] = True
+        solver_params['measure_G_tau'] = not solve_density_only
+        solver_params['measure_F_tau'] = not solve_density_only
+        solver_params['measure_nn_tau'] = not solve_density_only
 
     if isinstance(mesh, MeshDLRImFreq):
         if input_is_dlr:
@@ -110,7 +112,7 @@ def _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau):
 # Main solve functions
 # =============================================================================
 
-def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, **params):
+def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, **params):
     """Set up the solver, run MC, and return (S, post_proc_params).
 
     Delta_iw and D0_iw go to MeshDLRImFreq through triqs.solver_utils.dlr_inputs, an ImFreq input with the DLR of
@@ -123,7 +125,7 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, **params):
 
     S, n_tau, solver_params, post_proc_params = _prepare_solver(
         Delta_iw, gf_struct, h_loc0_bl, h_int,
-        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, **params,
+        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, raw=raw, **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
 
@@ -139,6 +141,7 @@ def solve_generic(
     h_int,
     D0_iw=None,
     symmetrize_func=None,
+    postprocess=True,
     **solver_interface_params,
 ):
     """Solve the impurity problem using CT-SEG.
@@ -157,6 +160,9 @@ def solve_generic(
         Bosonic Weiss field for dynamic interactions.
     symmetrize_func : callable, optional
         Symmetrization function for post-processing.
+    postprocess : bool, optional
+        False: the raw run, measuring the solver's defaults and what solver_interface_params ask (no F, nn forced
+        on), as CT-HYB's postprocess=None; the result holds the Solver only.
     **solver_interface_params
         Solver and post-processing parameters (n_iw, n_tau, n_cycles, etc.).
 
@@ -166,8 +172,10 @@ def solve_generic(
     """
     S, post_proc_params = _run_solver(
         Delta_iw, h_loc0, h_int, D0_iw,
-        solve_density_only=False, **solver_interface_params,
+        solve_density_only=False, raw=not postprocess, **solver_interface_params,
     )
+    if not postprocess:
+        return SolverResults(Solver=S)
 
     pp_results = postprocess(S, symmetrize_func=symmetrize_func, **post_proc_params)
     result_kwargs = {k: v for k, v in pp_results.items() if v is not None}
