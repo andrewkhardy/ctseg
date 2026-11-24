@@ -7,7 +7,10 @@
 #include <triqs/mc_tools/mc_generic.hpp>
 #include <triqs/utility/callbacks.hpp>
 #include <triqs/stat/log_binning.hpp>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <tuple>
 
 #include "solver_core.hpp"
 #include "work_data.hpp"
@@ -210,6 +213,7 @@ namespace triqs_ctseg {
 
     int effective_length_cycle = p.length_cycle;
     bool auto_length_cycle     = (p.length_cycle < 0);
+    double tau                 = 0; // autocorrelation time of the densities in moves (auto length_cycle)
     if (auto_length_cycle) {
       if (c.rank() == 0) spdlog::info("Calibrating length_cycle ...");
       CTQMC.set_verbosity(0);
@@ -274,15 +278,13 @@ namespace triqs_ctseg {
       rp.enable_measures  = true;
       CTQMC.run(rp);
 
-      // Collect results to compute auto_corr_time from the densities measure
+      // tau of the densities as an exponential decay time: 1 + 2 tau_int = coth(1 / (2 tau))
       CTQMC.collect_results(c);
-      double tau_raw = results.auto_corr_time;
+      double const tau_int = results.auto_corr_time;
+      tau                  = tau_int > 0 ? 0.5 / std::atanh(1 / (1 + 2 * tau_int)) : 0.0;
 
-      // Set length_cycle so that effective autocorrelation ~ target_auto_corr_time
-      effective_length_cycle = std::max(1, static_cast<int>(std::ceil(tau_raw / p.target_auto_corr_time)));
-      effective_length_cycle = std::min(effective_length_cycle, p.max_length_cycle);
-
-      if (c.rank() == 0) spdlog::info("  tau_ac = {} -> length_cycle = {}", tau_raw, effective_length_cycle);
+      // the first calibration cycle length (Phase 3 times it and twice it)
+      effective_length_cycle = std::clamp(int(std::lround(tau)), 1, p.max_length_cycle);
 
       // Clean up calibration phase
       CTQMC.clear_measures();
@@ -331,9 +333,42 @@ namespace triqs_ctseg {
 #endif
     if (p.visualize_config) CTQMC.add_measure(measures::visualize_config{config}, "Visualizing configurations");
 
-    // Run accumulation and collect results
-    CTQMC.run(p.n_cycles, effective_length_cycle, triqs::utility::clock_callback(p.max_time),
-              /* enable_measures */ true, c);
+    // Run accumulation and collect results. Auto length_cycle: a cycle of L moves takes t_fixed + L t_move, so the first
+    // twentieth of the cycles, half at L1 and half at 2 L1 moves, gives both and m = t_fixed / t_move; the rest runs at
+    // the L minimising the time per independent measurement, (L + m) coth(L / (2 tau)) in moves (cthyb's rule). The
+    // calibration cycles are measured like the others.
+    auto clock_cb = triqs::utility::clock_callback(p.max_time);
+    if (!auto_length_cycle)
+      CTQMC.run(p.n_cycles, effective_length_cycle, clock_cb, /* enable_measures */ true, c);
+    else {
+      auto timed = [&](long ncycles, long L) {
+        auto const t0    = std::chrono::steady_clock::now();
+        int const status = CTQMC.run(ncycles, L, clock_cb, /* enable_measures */ true, c);
+        double const t   = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / ncycles;
+        return std::pair{status, mpi::all_reduce(t, c) / c.size()};
+      };
+      long const L1     = effective_length_cycle;
+      long const n_cal  = std::max(2L, long(p.n_cycles) / 20);
+      auto [status, t1] = timed(n_cal / 2, L1);
+      double t2         = t1;
+      if (status == 0) std::tie(status, t2) = timed(n_cal - n_cal / 2, 2 * L1);
+      double const t_move = (t2 - t1) / L1;
+      double const m      = t_move > 0 ? std::max(0.0, t1 / t_move - L1) : 0.0;
+      auto cost           = [&](long L) { return tau > 0 ? (L + m) / std::tanh(L / (2 * tau)) : L + m; };
+      long best           = L1; // kept if the timing did not resolve a move
+      if (t_move > 0) {
+        best = 1;
+        for (long L = 2, L_max = std::min(long(p.max_length_cycle), std::lround(10 * (tau + m)) + 1); L <= L_max; ++L)
+          if (cost(L) < cost(best)) best = L;
+      }
+      effective_length_cycle    = best;
+      results.length_cycle_used = best;
+      if (c.rank() == 0)
+        spdlog::info("Cycle length {} moves: autocorrelation time of the densities {} moves, a measurement costs {} moves "
+                     "({} calibration cycles of {} and {} moves); {}x less time per independent measurement than cycles of {}",
+                     best, tau, m, n_cal, L1, 2 * L1, cost(L1) / cost(best), L1);
+      if (status == 0 and p.n_cycles > n_cal) CTQMC.run(p.n_cycles - n_cal, best, clock_cb, /* enable_measures */ true, c);
+    }
     CTQMC.collect_results(c);
 
     // Report summary
