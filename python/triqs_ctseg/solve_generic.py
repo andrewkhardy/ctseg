@@ -2,7 +2,7 @@
 Generic solver interface for CT-SEG.
 
 Provides a functional API to the triqs_ctseg solver with:
-- Dynamic dispatch based on mesh type (MeshImFreq, MeshDLRImFreq)
+- One input form: Delta_iw (and D0_iw) on MeshDLRImFreq, an ImFreq input taken there by triqs.solver_utils.dlr_inputs
 - Dynamic or static Coulomb interactions
 - Optional post-processing for self-energy and polarization extraction
 """
@@ -10,14 +10,10 @@ Provides a functional API to the triqs_ctseg solver with:
 import numpy as np
 import triqs.utility.mpi as mpi
 
-from triqs.gfs import (
-    MeshDLRImFreq, MeshImFreq, make_gf_from_fourier,
-    make_gf_imtime, fit_hermitian_tail
-)
-from triqs.gfs.tools import make_zero_tail
+from triqs.gfs import MeshDLRImFreq, make_gf_imtime
 from triqs.operators import Operator
 from triqs.operators.util.extractors import block_matrix_from_op, op_from_block_matrix
-from triqs.solver_utils import SolverResults
+from triqs.solver_utils import SolverResults, dlr_inputs
 
 from triqs_ctseg import Solver
 from .postprocessing import postprocess
@@ -55,9 +51,13 @@ def _prepare_solver(
     h_loc0_bl,
     h_int,
     solve_density_only=False,
+    input_is_dlr=True,
     **solver_interface_params,
 ):
-    """Prepare the CT-SEG solver instance and split parameters into solver/post-processing."""
+    """Prepare the CT-SEG solver instance and split parameters into solver/post-processing.
+
+    The DLR of Delta_iw sets the post-processing's DLR only when the caller's input was on one (input_is_dlr), so an
+    ImFreq caller keeps ImFreq results."""
     mesh = Delta_iw.mesh
     beta = mesh.beta
 
@@ -73,8 +73,9 @@ def _prepare_solver(
     solver_params['measure_nn_tau'] = not solve_density_only
 
     if isinstance(mesh, MeshDLRImFreq):
-        solver_params.setdefault('dlr_omega_max', mesh.w_max)
-        solver_params.setdefault('dlr_eps', mesh.eps)
+        if input_is_dlr:
+            solver_params.setdefault('dlr_omega_max', mesh.w_max)
+            solver_params.setdefault('dlr_eps', mesh.eps)
         max_dlr_idx = max(abs(iw.index) for iw in mesh)
         if max_dlr_idx > n_iw:
             mpi.report(f"WARNING: n_iw = {n_iw} is smaller than the maximum DLR frequency index"
@@ -97,31 +98,12 @@ def _prepare_solver(
 
 
 def _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau):
-    """Prepare Delta(tau) and D0(tau) on the solver's tau mesh."""
-    mesh = Delta_iw.mesh
-
-    if isinstance(mesh, MeshDLRImFreq):
-        S.Delta_tau << make_gf_imtime(Delta_iw, n_tau)
-        if D0_iw is not None:
-            for name1, name2 in D0_iw.indices:
-                n_tau_b = len(S.D0_tau[name1, name2].mesh)
-                S.D0_tau[name1, name2] << make_gf_imtime(D0_iw[name1, name2], n_tau_b)
-    elif isinstance(mesh, MeshImFreq):
-        for block, _ in S.Delta_tau:
-            S.Delta_tau[block] << make_gf_from_fourier(
-                Delta_iw[block],
-                S.Delta_tau[block].mesh,
-                fit_hermitian_tail(Delta_iw[block], make_zero_tail(Delta_iw[block], 1))[0],
-            )
-        if D0_iw is not None:
-            for name1, name2 in D0_iw.indices:
-                S.D0_tau[name1, name2] << make_gf_from_fourier(
-                    D0_iw[name1, name2],
-                    S.D0_tau[name1, name2].mesh,
-                    fit_hermitian_tail(D0_iw[name1, name2], make_zero_tail(D0_iw[name1, name2], n_moments=2))[0],
-                )
-    else:
-        raise NotImplementedError(f"Unsupported mesh type: {type(mesh)}")
+    """Delta(tau) and D0(tau) on the solver's tau meshes, sampled from their DLR (as CT-HYB's solve_generic)."""
+    S.Delta_tau << make_gf_imtime(Delta_iw, n_tau)
+    if D0_iw is not None:
+        for name1, name2 in D0_iw.indices:
+            n_tau_b = len(S.D0_tau[name1, name2].mesh)
+            S.D0_tau[name1, name2] << make_gf_imtime(D0_iw[name1, name2], n_tau_b)
 
 
 # =============================================================================
@@ -129,13 +111,19 @@ def _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau):
 # =============================================================================
 
 def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, **params):
-    """Set up the solver, run MC, and return (S, post_proc_params)."""
+    """Set up the solver, run MC, and return (S, post_proc_params).
+
+    Delta_iw and D0_iw go to MeshDLRImFreq through triqs.solver_utils.dlr_inputs, an ImFreq input with the DLR of
+    dlr_omega_max and dlr_eps (dlr_omega_max unset: the smallest that reproduces it), raising when none does. Every
+    solver's solve_generic samples its inputs from that DLR, so CT-SEG, CT-HYB and CT-INT see the same Delta."""
+    input_is_dlr = isinstance(Delta_iw.mesh, MeshDLRImFreq)
+    Delta_iw, D0_iw = dlr_inputs(Delta_iw, D0_iw, params.get('dlr_omega_max'), params.get('dlr_eps', 1e-10))
     gf_struct = [(bl, gf.target_shape[0]) for (bl, gf) in Delta_iw]
     h_loc0_op, h_loc0_bl = _canonicalize_h_loc0(h_loc0, gf_struct)
 
     S, n_tau, solver_params, post_proc_params = _prepare_solver(
         Delta_iw, gf_struct, h_loc0_bl, h_int,
-        solve_density_only=solve_density_only, **params,
+        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
 
@@ -158,7 +146,8 @@ def solve_generic(
     Parameters
     ----------
     Delta_iw : BlockGf
-        Hybridization function on MeshImFreq or MeshDLRImFreq.
+        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_omega_max and dlr_eps
+        (raising if none reproduces it).
     h_loc0 : Operator | list[np.ndarray]
         Local non-interacting Hamiltonian. Accepted as either a many_body_operator
         or an iterable of dense block matrices (one per block in Delta_iw).
@@ -198,7 +187,8 @@ def solve_density(
     Parameters
     ----------
     Delta_iw : BlockGf
-        Hybridization function on MeshImFreq or MeshDLRImFreq.
+        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_omega_max and dlr_eps
+        (raising if none reproduces it).
     h_loc0 : Operator | list[np.ndarray]
         Local non-interacting Hamiltonian. Accepted as either a many_body_operator
         or an iterable of dense block matrices (one per block in Delta_iw).
