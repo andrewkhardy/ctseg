@@ -16,7 +16,7 @@ from triqs.operators.util.extractors import block_matrix_from_op, op_from_block_
 from triqs.solver_utils import SolverResults, dlr_inputs
 
 from triqs_ctseg import Solver
-from .postprocessing import postprocess
+from . import postprocessing
 
 
 def _canonicalize_h_loc0(h_loc0, gf_struct):
@@ -177,7 +177,7 @@ def solve_generic(
     if not postprocess:
         return SolverResults(Solver=S)
 
-    pp_results = postprocess(S, symmetrize_func=symmetrize_func, **post_proc_params)
+    pp_results = postprocessing.postprocess(S, symmetrize_func=symmetrize_func, **post_proc_params)
     result_kwargs = {k: v for k, v in pp_results.items() if v is not None}
     result_kwargs['Solver'] = S
     return SolverResults(**result_kwargs)
