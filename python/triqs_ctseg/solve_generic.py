@@ -53,6 +53,7 @@ def _prepare_solver(
     solve_density_only=False,
     input_is_dlr=True,
     raw=False,
+    has_D0=False,
     **solver_interface_params,
 ):
     """Prepare the CT-SEG solver instance and split parameters into solver/post-processing.
@@ -73,6 +74,8 @@ def _prepare_solver(
         solver_params['measure_G_tau'] = not solve_density_only
         solver_params['measure_F_tau'] = not solve_density_only
         solver_params['measure_nn_tau'] = not solve_density_only
+        # chi(i nu) on the DLR mesh, which postprocess_pi turns into Pi and W
+        solver_params['measure_nn_nu_dlr'] = not solve_density_only and has_D0
 
     if isinstance(mesh, MeshDLRImFreq):
         if input_is_dlr:
@@ -95,6 +98,11 @@ def _prepare_solver(
     post_proc_params = {k: solver_params.pop(k, default) for k, default in _POST_PROC_DEFAULTS.items()}
     post_proc_params['dlr_w_max'] = solver_params.pop('dlr_omega_max', None)
     post_proc_params['dlr_eps'] = solver_params.pop('dlr_eps', None)
+    # the solver measures nn_nu_dlr on the same DLR the results are sampled on
+    if post_proc_params['dlr_w_max'] is not None:
+        solver_params['dlr_omega_max'] = post_proc_params['dlr_w_max']
+    if post_proc_params['dlr_eps'] is not None:
+        solver_params['dlr_epsilon'] = post_proc_params['dlr_eps']
 
     return S, n_tau, solver_params, post_proc_params
 
@@ -125,7 +133,8 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, *
 
     S, n_tau, solver_params, post_proc_params = _prepare_solver(
         Delta_iw, gf_struct, h_loc0_bl, h_int,
-        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, raw=raw, **params,
+        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, raw=raw, has_D0=D0_iw is not None,
+        **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
 
