@@ -130,14 +130,12 @@ def _assemble_color_gf(src_block2gf, block_name, index_in_block):
     return out
 
 
-def extract_screen_matrix_from_D0_tau(blk2_D0_tau, gf_struct, return_4idx=False):
+def extract_screen_matrix_from_D0(blk2_D0_dlr, gf_struct, return_4idx=False):
+    """D0(i nu = 0) in the color basis, read at the nu = 0 node of the bosonic DLR mesh."""
     block_name, index_in_block, _ = build_color_tables(gf_struct)
-    D0_tau = _assemble_color_gf(blk2_D0_tau, block_name, index_in_block)
-
-    w0_mesh = MeshImFreq(beta=D0_tau.mesh.beta, statistic="Boson", n_iw=1)
-    D0_iw = Gf(mesh=w0_mesh, target_shape=D0_tau.target_shape)
-    D0_iw.set_from_fourier(D0_tau, make_zero_tail(D0_iw, n_moments=2))
-    Dw0_dd = D0_iw.data[0].real
+    D0_iw = _assemble_color_gf(blk2_D0_dlr, block_name, index_in_block)
+    w0_idx = next(k for k, iw in enumerate(D0_iw.mesh) if iw.index == 0)
+    Dw0_dd = D0_iw.data[w0_idx].real
 
     return _dd_matrix_to_4idx(Dw0_dd) if return_4idx else Dw0_dd
 
@@ -156,8 +154,8 @@ def compute_sigma_hartreefock(solver):
     n_color = len(block_name)
 
     V = extract_u_tensor_from_h_int(h_int=solver.h_int, gf_struct=solver.gf_struct)
-    if solver.D0_tau is not None:
-        V += extract_screen_matrix_from_D0_tau(blk2_D0_tau=solver.D0_tau, gf_struct=solver.gf_struct)
+    if solver.D0_iw_dlr is not None:
+        V += extract_screen_matrix_from_D0(solver.D0_iw_dlr, solver.gf_struct)
 
     densities = np.array([
         solver.results.densities[block_name[c]][index_in_block[c]]
@@ -333,7 +331,6 @@ def postprocess_pi(
     assert n_color % 2 == 0, "n_color is an odd number."
     n_orb = n_color // 2
 
-    D0_tau = _assemble_color_gf(solver.D0_tau, block_name, index_in_block)
     nn_iw_dlr = _assemble_color_gf(solver.results.nn_nu_dlr, block_name, index_in_block)
     iw_mesh_dlr = nn_iw_dlr.mesh
 
@@ -380,11 +377,9 @@ def postprocess_pi(
         if i != j:
             nn_iw_pb[jj, ii] << nn_iw_pb[ii, jj]
 
-    # 2. Construct bosonic Weiss field in product basis
-    D0_iw = nn_iw.copy()
-    D0_iw << 0.0
-    u_known_moments = make_zero_tail(D0_iw, n_moments=2)
-    D0_iw.set_from_fourier(D0_tau, u_known_moments)
+    # 2. Bosonic Weiss field in product basis, evaluated from the DLR solve_generic sampled D0_tau from
+    D0_iw = make_gf_imfreq(make_gf_dlr(_assemble_color_gf(solver.D0_iw_dlr, block_name, index_in_block)),
+                           n_iw=solver.n_iw)
 
     D0_iijj = D0_iw[:n_orb, n_orb:2*n_orb]
     D0_ijij = D0_iijj - D0_iw[:n_orb, 0:n_orb]
@@ -478,7 +473,7 @@ def postprocess(
 ):
     pp_results = postprocess_sigma(solver, symmetrize_func, **post_proc_params)
 
-    has_chi = solver.D0_tau is not None and getattr(solver.results, 'nn_nu_dlr', None) is not None
+    has_chi = solver.D0_iw_dlr is not None and getattr(solver.results, 'nn_nu_dlr', None) is not None
     if has_chi:
         deg_blk = post_proc_params['degenerate_blk']
         deg_blk_2e = (

@@ -71,8 +71,10 @@ if mpi.is_master_node():
     sigma_mesh_type = type(results.Sigma_iw.mesh).__name__
     assert 'DLR' in sigma_mesh_type, f"expected DLR mesh, got {sigma_mesh_type}"
 
-    # Analytic HF + dynamic D0 exercises extract_screen_matrix_from_D0_tau
+    # Analytic HF + dynamic D0 exercises extract_screen_matrix_from_D0, D0 measures nn_nu_dlr for postprocess_pi
     assert results.Sigma_HartreeFock is not None
+    for key in ('Pi_iw', 'W_iw', 'Chi_iw'):
+        assert key in results.keys(), f"{key} missing: postprocess_pi did not run"
 
     with h5.HDFArchive("solve_generic_dlr_dynamical_U.out.h5", 'w') as A:
         A['G_tau'] = results.G_tau
@@ -81,6 +83,9 @@ if mpi.is_master_node():
         A['Sigma_dynamic'] = results.Sigma_dynamic
         A['Sigma_HartreeFock'] = results.Sigma_HartreeFock
         A['densities'] = results.Solver.results.densities
+        A['Pi_iw'] = results.Pi_iw
+        A['W_iw'] = results.W_iw
+        A['Chi_iw'] = results.Chi_iw
 
     h5diff("solve_generic_dlr_dynamical_U.out.h5",
            "solve_generic_dlr_dynamical_U.ref.h5", precision=2e-9)

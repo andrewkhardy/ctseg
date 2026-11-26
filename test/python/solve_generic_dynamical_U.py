@@ -7,13 +7,10 @@
 
 Mirrors the physics of dynamical_U.py.  Exercises:
   - _prepare_delta_tau D0_iw handling (Fourier + tail fit for MeshImFreq)
-  - compute_sigma_hartreefock picking up the dynamic screening term via
-    extract_screen_matrix_from_D0_tau (triggered by analytic_hf=True
-    AND a non-None solver.D0_tau)
-
-postprocess_pi does NOT run for ctseg because solver.results.nn_nu_dlr is
-not measured; this test asserts that Pi/W/Chi are absent from the
-returned SolverResults.
+  - compute_sigma_hartreefock picking up the dynamic screening term D0(0) from
+    the DLR of D0 (extract_screen_matrix_from_D0, analytic_hf=True)
+  - postprocess_pi: nn_nu_dlr is measured whenever D0_iw is given, and Pi, W
+    and chi come back in the SolverResults
 """
 
 from triqs.gfs import (
@@ -73,10 +70,8 @@ results = solve_generic(
 )
 
 if mpi.is_master_node():
-    # postprocess_pi should NOT have fired (nn_nu_dlr not measured in ctseg)
-    assert 'Pi_iw' not in results.keys()
-    assert 'W_iw' not in results.keys()
-    assert 'Chi_iw' not in results.keys()
+    for key in ('Pi_iw', 'W_iw', 'Chi_iw'):
+        assert key in results.keys(), f"{key} missing: postprocess_pi did not run"
 
     # analytic_hf=True with dynamic interactions picks up the D0 screening
     # term in compute_sigma_hartreefock
@@ -89,6 +84,9 @@ if mpi.is_master_node():
         A['Sigma_dynamic'] = results.Sigma_dynamic
         A['Sigma_HartreeFock'] = results.Sigma_HartreeFock
         A['densities'] = results.Solver.results.densities
+        A['Pi_iw'] = results.Pi_iw
+        A['W_iw'] = results.W_iw
+        A['Chi_iw'] = results.Chi_iw
 
     h5diff("solve_generic_dynamical_U.out.h5",
            "solve_generic_dynamical_U.ref.h5", precision=2e-9)

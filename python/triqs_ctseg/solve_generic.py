@@ -137,6 +137,7 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, *
         **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
+    S.D0_iw_dlr = D0_iw     # exact D0(i nu) for postprocess_pi, where D0_tau is its sampling
 
     mpi.report("Solving the impurity problem with CT-SEG"
                + (" for density" if solve_density_only else ""))
