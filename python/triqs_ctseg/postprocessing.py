@@ -491,8 +491,14 @@ def postprocess(
     eps = post_proc_params.get('dlr_eps')
     if wmax is not None and eps is not None:
         from triqs.solver_utils import make_gf_dlr_imfreq
-        keys = ['Sigma_iw', 'G_iw'] + (['Pi_iw', 'W_iw', 'Chi_iw'] if has_chi else [])
+        # Only decaying functions go on the DLR (W_iw already has its static part removed). Sigma_iw on the same nodes
+        # is Sigma_dynamic + Sigma_HartreeFock, node values only: its constant has no DLR, and a DLR fit of it rings
+        # (+-0.15 at n >= 9, benchmarks 11-28). Fit Sigma_dynamic and add Sigma_HartreeFock instead.
+        keys = ['Sigma_dynamic', 'G_iw'] + (['Pi_iw', 'W_iw', 'Chi_iw'] if has_chi else [])
         for k in keys:
             pp_results[k] = make_gf_dlr_imfreq(pp_results[k], w_max=wmax, eps=eps)
+        pp_results['Sigma_iw'] = pp_results['Sigma_dynamic'].copy()
+        for (_, g), hf in zip(pp_results['Sigma_iw'], pp_results['Sigma_HartreeFock']):
+            g.data[:] += hf
 
     return pp_results
