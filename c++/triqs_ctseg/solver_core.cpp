@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <tuple>
 
 #include "solver_core.hpp"
@@ -210,8 +211,11 @@ namespace triqs_ctseg {
     results.warmup_cycles_done = CTQMC.get_current_cycle_number();
 
     // ========== Phase 2: autocorrelation time (auto length_cycle) ==========
-    // Cycles of one move give tau, the largest autocorrelation time in moves of the perturbation order and of each
-    // color's sign-weighted density (mc_generic::measure_autocorrelation). Phase 3 chooses length_cycle from it.
+    // Cycles of one move give tau, the largest autocorrelation time in moves (mc_generic::measure_autocorrelation) of
+    // what G measures: Re and Im of every diagonal G_aa(i w_0) estimator, s M e^{i w_0 (tau_y - tau_x)} summed over the
+    // det as in G_F_tau. The perturbation order decorrelates far slower and gave cycles ~1.6x too long (SIAM_Wide_Band_D50,
+    // 11-29: 165 moves, 0.87x of ctseg_public at its fixed 100). Without Delta (no dets): the order. Phase 3 chooses
+    // length_cycle from tau.
 
     int effective_length_cycle = p.length_cycle;
     bool auto_length_cycle     = (p.length_cycle < 0);
@@ -219,13 +223,27 @@ namespace triqs_ctseg {
       if (c.rank() == 0) spdlog::info("Measuring the autocorrelation time ...");
       CTQMC.set_verbosity(0);
       constexpr long n_series = 100000;
+      double const w0         = M_PI / beta;
       auto observables        = [&](std::vector<double> &x) {
-        x.resize(1 + config.n_color());
-        x[0] = double(config.Delta_order() + (wdata.has_Jperp ? config.Jperp_order() : 0));
-        for (long col = 0; col < config.n_color(); ++col) {
-          double sum = 0;
-          for (auto const &seg : config.seglists[col]) sum += double(seg.length());
-          x[1 + col] = CTQMC.get_sign() * sum / tau_t::beta();
+        x.clear();
+        if (wdata.dets.empty()) {
+          x.push_back(double(config.Delta_order() + (wdata.has_Jperp ? config.Jperp_order() : 0)));
+          return;
+        }
+        for (auto [bl, det] : itertools::enumerate(wdata.dets)) {
+          std::vector<std::complex<double>> g(inputs.Delta[bl].target_shape()[0]);
+          for (long iy : range(det.size()))
+            for (long ix : range(det.size())) {
+              auto const y = det.get_y(iy), x_ = det.get_x(ix);
+              if (y.second != x_.second) continue;
+              // tau_t differences wrap into [0, beta): the antiperiodic sign, as in G_F_tau
+              double const sgn = y.first >= x_.first ? 1.0 : -1.0;
+              g[y.second] += sgn * det.inverse_matrix(iy, ix) * std::polar(1.0, w0 * double(y.first - x_.first));
+            }
+          for (auto z : g) {
+            x.push_back(CTQMC.get_sign() * std::real(z));
+            x.push_back(CTQMC.get_sign() * std::imag(z));
+          }
         }
       };
       CTQMC.measure_autocorrelation({.ncycles = n_series, .stop_callback = triqs::utility::clock_callback(p.max_time), .comm = c},
