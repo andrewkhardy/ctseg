@@ -30,12 +30,14 @@ namespace triqs_ctseg::measures {
 
     double Z = 0;
 
-    // g3w is measured once every g3w_interval cycles (length_cycle_g3 / length_cycle)
-    long g3w_interval = 1;
-    long n_cycles_done = 0;
+    // g3w is measured on the first cycle ending length_cycle_g3 moves or more after the last one; moves_per_cycle is
+    // the cycle length mc_generic runs (it changes in accumulate_auto_cycle)
+    std::int64_t const *moves_per_cycle;
+    std::int64_t length_cycle_g3, moves_since_g3w = 0;
     double Z_g3w = 0;
 
-    four_point(params_t const &params, work_data_t const &wdata, configuration_t const &config, results_t &results);
+    four_point(params_t const &params, work_data_t const &wdata, configuration_t const &config, results_t &results,
+               std::int64_t const &moves_per_cycle);
 
     void accumulate(double s);
     void collect_results(mpi::communicator const &c);

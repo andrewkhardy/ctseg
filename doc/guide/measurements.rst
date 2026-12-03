@@ -144,9 +144,8 @@ For example, the correlation function in the first color of the spin up block is
 ``results.g3w["up", "up"][0, 0, 0, 0]``. 
 
 This measurement is expensive. To measure it less often than the other observables, set ``length_cycle_g3``
-in the ``solve_params`` to a multiple of ``length_cycle`` (it defaults to ``length_cycle``):
-:math:`g^{(3)}` is then measured once every ``length_cycle_g3`` Monte Carlo moves, i.e.
-``n_cycles * length_cycle / length_cycle_g3`` times in total.
+in the ``solve_params`` (it defaults to 0, every cycle): :math:`g^{(3)}` is then measured on the first cycle that
+ends ``length_cycle_g3`` Monte Carlo moves or more after the last measurement, whatever the cycle length.
 
 Two-particle, two-frequency Green's function 
 ********************************************

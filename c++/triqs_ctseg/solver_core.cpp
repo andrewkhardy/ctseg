@@ -264,17 +264,8 @@ namespace triqs_ctseg {
 
     // ========== Phase 3: Accumulation ==========
 
-    // The measures see the length_cycle actually used. Measure g3w every cycle if length_cycle_g3 is
-    // not supplied; with an auto length_cycle, round it to the nearest multiple of the calibrated one.
+    // The measures see the length_cycle actually used
     p.length_cycle = effective_length_cycle;
-    if (solve_params_input.length_cycle_g3 == 0)
-      p.length_cycle_g3 = effective_length_cycle;
-    else if (auto_length_cycle) {
-      long n_cycles_g3  = std::lround(double(solve_params_input.length_cycle_g3) / effective_length_cycle);
-      p.length_cycle_g3 = std::max(1L, n_cycles_g3) * effective_length_cycle;
-      if (c.rank() == 0 and p.measure_g3w) spdlog::info("  length_cycle_g3 = {} (auto)", p.length_cycle_g3);
-    }
-    solve_params.length_cycle_g3 = p.length_cycle_g3;
 
     // Initialize measurements
     if (p.measure_G_tau) CTQMC.add_measure(measures::G_F_tau{p, wdata, config, results}, "G(tau)/F(tau)");
@@ -289,7 +280,8 @@ namespace triqs_ctseg {
     if (p.measure_pert_order) add_pert_order_measures();
     if (p.measure_state_hist) CTQMC.add_measure(measures::state_hist{p, wdata, config, results}, "State histograms");
     if (p.measure_g2w || p.measure_g3w)
-      CTQMC.add_measure(measures::four_point{p, wdata, config, results}, "Four-point correlation function");
+      CTQMC.add_measure(measures::four_point{p, wdata, config, results, CTQMC.get_cycle_length().length},
+                        "Four-point correlation function");
 #ifdef TRIQS_WITH_NFFT
     if (p.measure_G_iw || p.measure_F_iw) CTQMC.add_measure(measures::G_F_iw{p, wdata, config, results}, "G(i nu)/F(i nu)");
     if (p.measure_chi3) CTQMC.add_measure(measures::chi3{p, wdata, config, results}, "chi3");

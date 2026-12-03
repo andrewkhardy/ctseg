@@ -64,9 +64,8 @@ namespace triqs_ctseg {
     /// Largest length_cycle the solver may choose (length_cycle = -1)
     int max_length_cycle = 5000;
 
-    /// Number of QMC moves between two measurements of g3w (defaults to ``length_cycle``).
-    /// Must be a multiple of ``length_cycle``; with length_cycle=-1 it is rounded to the nearest
-    /// multiple of the auto-determined value.
+    /// Number of QMC moves between two measurements of g3w: it is measured on the first cycle that ends this many moves
+    /// or more after the last one, whatever the cycle length. 0: every cycle.
     int length_cycle_g3 = 0;
 
     /// Number of cycles for thermalization (-1: automatic convergence detection)

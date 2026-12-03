@@ -10,7 +10,8 @@
 
 namespace triqs_ctseg::measures {
 
-  four_point::four_point(params_t const &p, work_data_t const &wdata, configuration_t const &config, results_t &results)
+  four_point::four_point(params_t const &p, work_data_t const &wdata, configuration_t const &config, results_t &results,
+                         std::int64_t const &moves_per_cycle)
      : wdata{wdata}, config{config}, results{results} {
 
     beta           = p.beta;
@@ -21,12 +22,9 @@ namespace triqs_ctseg::measures {
     mesh_bosonic   = triqs::mesh::imfreq(beta, Boson  , n_w_bosonic  );
     mesh_fermionic = triqs::mesh::imfreq(beta, Fermion, n_w_fermionic);
 
-    if (measure_g3w) {
-      if (p.length_cycle_g3 <= 0 or p.length_cycle_g3 % p.length_cycle != 0)
-        TRIQS_RUNTIME_ERROR << "length_cycle_g3 = " << p.length_cycle_g3
-                            << " must be a positive multiple of length_cycle = " << p.length_cycle;
-      g3w_interval = p.length_cycle_g3 / p.length_cycle;
-    }
+    this->moves_per_cycle = &moves_per_cycle;
+    length_cycle_g3       = p.length_cycle_g3;
+    if (length_cycle_g3 < 0) TRIQS_RUNTIME_ERROR << "length_cycle_g3 = " << length_cycle_g3 << " must be >= 0";
 
     if (measure_g2w) g2w.resize(wdata.gf_struct.size());
     if (measure_g3w) g3w.resize(wdata.gf_struct.size());
@@ -83,13 +81,17 @@ namespace triqs_ctseg::measures {
     * The number of fermionic (bosonic) frequencies is specified through the
     parameters ``n_w_f_vertex`` (``n_w_b_vertex``).
 
-    * g3w is only measured once every ``length_cycle_g3 / length_cycle`` cycles.
+    * g3w is measured on the first cycle that ends ``length_cycle_g3`` moves or more after the last g3w measurement,
+    whatever the cycle length (every cycle for ``length_cycle_g3 = 0``).
     */
 
     Z += s;
 
-    bool const accumulate_g3w = measure_g3w and (n_cycles_done % g3w_interval == 0);
-    ++n_cycles_done;
+    bool accumulate_g3w = false;
+    if (measure_g3w and (moves_since_g3w += *moves_per_cycle) >= length_cycle_g3) {
+      accumulate_g3w  = true;
+      moves_since_g3w = 0;
+    }
     if (not measure_g2w and not accumulate_g3w) return;
 
     auto Mw = compute_Mw();
