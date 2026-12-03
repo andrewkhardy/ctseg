@@ -71,9 +71,6 @@ namespace triqs_ctseg {
     /// Number of cycles for thermalization (-1: automatic convergence detection)
     int n_warmup_cycles = -1;
 
-    /// Maximum number of warmup cycles when using automatic warmup (safety cap)
-    int max_warmup_cycles = 100000;
-
     /// Seed for random number generator, the same on every MPI rank (TRIQS's random_generator gives
     /// each rank its own stream, and throws if the ranks' seeds differ).
     int random_seed = 34788;

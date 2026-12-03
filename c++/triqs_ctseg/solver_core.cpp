@@ -8,7 +8,6 @@
 #include <triqs/utility/callbacks.hpp>
 #include <triqs/stat/log_binning.hpp>
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <complex>
 #include <tuple>
@@ -126,77 +125,9 @@ namespace triqs_ctseg {
 
     if (auto_warmup) {
       if (c.rank() == 0) spdlog::info("Warming up (auto) ...");
-      CTQMC.set_verbosity(0);
-
-      // Automatic warmup: run until perturbation order stabilizes
-      double mean_k      = 0.0;
-      double prev_mean_k = 0.0;
-      double sign_sum    = 0.0;
-      int64_t n_acc      = 0;
-      int n_stable       = 0;
-      bool converged     = false;
-      double next_print  = 2.0;
-
-      constexpr int check_interval    = 100;
-      constexpr int min_warmup        = 100;
-      constexpr double rtol           = 0.03;
-      constexpr int n_stable_required = 3;
-
-      auto clock_cb = triqs::utility::clock_callback(p.max_time);
-      auto t0       = std::chrono::steady_clock::now();
-
-      auto after_duty = [&]() {
-        long pert_order = config.Delta_order();
-        if (wdata.has_Jperp) pert_order += config.Jperp_order();
-        double k = static_cast<double>(pert_order);
-        ++n_acc;
-        mean_k += (k - mean_k) / n_acc; // online mean
-        sign_sum += CTQMC.get_sign();
-      };
-
-      auto stop_cb = [&]() -> bool {
-        if (clock_cb()) return true;
-        if (n_acc < min_warmup || n_acc % check_interval != 0) return false;
-
-        // Periodic status print
-        double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        if (elapsed > next_print) {
-          next_print = 1.25 * elapsed + 2.0;
-          if (c.rank() == 0)
-            spdlog::info("  mean k = {}, sign = {} ({} cycles)", mean_k, sign_sum / static_cast<double>(n_acc), n_acc);
-        }
-
-        // Compute relative change of running mean
-        double rel_change = std::abs(mean_k - prev_mean_k) / std::max(std::abs(mean_k), 1.0);
-        prev_mean_k       = mean_k;
-
-        if (rel_change < rtol)
-          ++n_stable;
-        else
-          n_stable = 0;
-
-        bool local_converged = (n_stable >= n_stable_required);
-        int global_converged = mpi::all_reduce(static_cast<int>(local_converged), c, MPI_MIN);
-        converged            = (global_converged == 1);
-        return converged;
-      };
-
-      typename decltype(CTQMC)::run_param_t rp;
-      rp.ncycles          = p.max_warmup_cycles;
-      rp.cycle_length     = warmup_cycle_length;
-      rp.stop_callback    = stop_cb;
-      rp.after_cycle_duty = after_duty;
-      rp.comm             = c;
-      rp.enable_measures  = false;
-      CTQMC.run(rp);
-
-      if (!converged) {
-        if (c.rank() == 0) spdlog::warn("Warmup did not converge after {} cycles", p.max_warmup_cycles);
-      } else {
-        if (c.rank() == 0) spdlog::info("  mean k = {} -> converged", mean_k);
-      }
-
-      CTQMC.set_verbosity(p.verbosity);
+      CTQMC.warmup_auto({.ncycles = 100000, .cycle_length = warmup_cycle_length, .stop_callback = triqs::utility::clock_callback(p.max_time),
+                         .comm = c},
+                        [&] { return double(config.Delta_order() + (wdata.has_Jperp ? config.Jperp_order() : 0)); });
     } else {
       if (c.rank() == 0) spdlog::info("Warming up ...");
       // Register warmup measurements for progress display
