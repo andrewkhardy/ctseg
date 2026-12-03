@@ -487,7 +487,7 @@ def postprocess(
             )
         )
 
-    wmax = post_proc_params.get('dlr_w_max')
+    wmax = post_proc_params.get('dlr_wmax')
     eps = post_proc_params.get('dlr_eps')
     if wmax is not None and eps is not None:
         from triqs.solver_utils import make_gf_dlr_imfreq

@@ -45,12 +45,6 @@ namespace triqs_ctseg {
     /// Number of points on which to measure 2-point functions (defaults to ``n_tau_bosonic``.)
     int n_tau_chi2 = 0;
 
-    /// DLR frequency cutoff.
-    double dlr_omega_max = 100;
-
-    /// DLR precision.
-    double dlr_epsilon = 1e-8;
-
     /// Number of bosonic M-frequency points on which to measure vertex functions.
     int n_w_b_vertex = 10;
 
@@ -193,10 +187,10 @@ namespace triqs_ctseg {
     /// Whether to measure chi4(Omega, nu, nu') using NFFT (see measures/chi4)
     bool measure_chi4 = false;
 
-    /// DLR energy cutoff for chi3 DLR2D mesh
+    /// DLR energy cutoff of the DLR measures (nn_nu_dlr, the chi3 DLR2D mesh)
     double dlr_wmax = 10.0;
 
-    /// DLR precision for chi3 DLR2D mesh
+    /// DLR precision of the DLR measures (nn_nu_dlr, the chi3 DLR2D mesh)
     double dlr_eps = 1e-10;
 
     /// Whether to compress the DLR2D grid

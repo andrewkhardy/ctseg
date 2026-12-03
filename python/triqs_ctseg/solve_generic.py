@@ -79,7 +79,7 @@ def _prepare_solver(
 
     if isinstance(mesh, MeshDLRImFreq):
         if input_is_dlr:
-            solver_params.setdefault('dlr_omega_max', mesh.w_max)
+            solver_params.setdefault('dlr_wmax', mesh.w_max)
             solver_params.setdefault('dlr_eps', mesh.eps)
         max_dlr_idx = max(abs(iw.index) for iw in mesh)
         if max_dlr_idx > n_iw:
@@ -96,13 +96,9 @@ def _prepare_solver(
     S.h_loc0_mat = h_loc0_bl
 
     post_proc_params = {k: solver_params.pop(k, default) for k, default in _POST_PROC_DEFAULTS.items()}
-    post_proc_params['dlr_w_max'] = solver_params.pop('dlr_omega_max', None)
-    post_proc_params['dlr_eps'] = solver_params.pop('dlr_eps', None)
-    # the solver measures nn_nu_dlr on the same DLR the results are sampled on
-    if post_proc_params['dlr_w_max'] is not None:
-        solver_params['dlr_omega_max'] = post_proc_params['dlr_w_max']
-    if post_proc_params['dlr_eps'] is not None:
-        solver_params['dlr_epsilon'] = post_proc_params['dlr_eps']
+    # the results are sampled on the DLR the solver measures nn_nu_dlr on
+    post_proc_params['dlr_wmax'] = solver_params.get('dlr_wmax')
+    post_proc_params['dlr_eps'] = solver_params.get('dlr_eps')
 
     return S, n_tau, solver_params, post_proc_params
 
@@ -124,10 +120,10 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, *
     """Set up the solver, run MC, and return (S, post_proc_params).
 
     Delta_iw and D0_iw go to MeshDLRImFreq through triqs.solver_utils.dlr_inputs, an ImFreq input with the DLR of
-    dlr_omega_max and dlr_eps (dlr_omega_max unset: the smallest that reproduces it), raising when none does. Every
+    dlr_wmax and dlr_eps (dlr_wmax unset: the smallest that reproduces it), raising when none does. Every
     solver's solve_generic samples its inputs from that DLR, so CT-SEG, CT-HYB and CT-INT see the same Delta."""
     input_is_dlr = isinstance(Delta_iw.mesh, MeshDLRImFreq)
-    Delta_iw, D0_iw = dlr_inputs(Delta_iw, D0_iw, params.get('dlr_omega_max'), params.get('dlr_eps', 1e-10))
+    Delta_iw, D0_iw = dlr_inputs(Delta_iw, D0_iw, params.get('dlr_wmax'), params.get('dlr_eps', 1e-10))
     gf_struct = [(bl, gf.target_shape[0]) for (bl, gf) in Delta_iw]
     h_loc0_op, h_loc0_bl = _canonicalize_h_loc0(h_loc0, gf_struct)
 
@@ -159,7 +155,7 @@ def solve_generic(
     Parameters
     ----------
     Delta_iw : BlockGf
-        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_omega_max and dlr_eps
+        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_wmax and dlr_eps
         (raising if none reproduces it).
     h_loc0 : Operator | list[np.ndarray]
         Local non-interacting Hamiltonian. Accepted as either a many_body_operator
@@ -205,7 +201,7 @@ def solve_density(
     Parameters
     ----------
     Delta_iw : BlockGf
-        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_omega_max and dlr_eps
+        Hybridization function on MeshDLRImFreq, or on MeshImFreq, taken to a DLR of dlr_wmax and dlr_eps
         (raising if none reproduces it).
     h_loc0 : Operator | list[np.ndarray]
         Local non-interacting Hamiltonian. Accepted as either a many_body_operator
