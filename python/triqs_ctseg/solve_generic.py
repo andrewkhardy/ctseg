@@ -115,7 +115,7 @@ def _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau):
 # Main solve functions
 # =============================================================================
 
-def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, **params):
+def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, dlr=False, **params):
     """Set up the solver, run MC, and return (S, post_proc_params).
 
     Delta_iw and D0_iw go to MeshDLRImFreq through triqs.solver_utils.dlr_inputs, an ImFreq input with the DLR of
@@ -128,11 +128,12 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, raw=False, *
 
     S, n_tau, solver_params, post_proc_params = _prepare_solver(
         Delta_iw, gf_struct, h_loc0_bl, h_int,
-        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr, raw=raw, has_D0=D0_iw is not None,
+        solve_density_only=solve_density_only, input_is_dlr=input_is_dlr or dlr, raw=raw, has_D0=D0_iw is not None,
         **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
-    S.D0_iw_dlr = D0_iw     # exact D0(i nu) for postprocess_pi, where D0_tau is its sampling
+    S.Delta_iw_dlr = Delta_iw   # exact Delta(i w) for postprocess_sigma_dlr, where Delta_tau is its sampling
+    S.D0_iw_dlr = D0_iw         # exact D0(i nu) for postprocess_pi, where D0_tau is its sampling
 
     mpi.report("Solving the impurity problem with CT-SEG"
                + (" for density" if solve_density_only else ""))
@@ -147,6 +148,7 @@ def solve_generic(
     D0_iw=None,
     symmetrize_func=None,
     postprocess=True,
+    dlr=False,
     **solver_interface_params,
 ):
     """Solve the impurity problem using CT-SEG.
@@ -168,6 +170,10 @@ def solve_generic(
     postprocess : bool, optional
         False: the raw run, measuring the solver's defaults and what solver_interface_params ask (no F, nn forced
         on), as CT-HYB's postprocess=None; the result holds the Solver only.
+    dlr : bool, optional
+        As CT-HYB's and CT-INT's: every result on the nodes of Delta_iw's DLR mesh, G and Sigma from the DLR fits of
+        G(tau) and F(tau) with their known moments held (postprocessing.postprocess_sigma_dlr); Pi_iw, W_iw and Chi_iw
+        on D0_iw's nodes as without it. False: the regular-mesh Fourier transform and F/G of postprocess_sigma.
     **solver_interface_params
         Solver and post-processing parameters (n_iw, n_tau, n_cycles, etc.).
 
@@ -175,14 +181,18 @@ def solve_generic(
     -------
     SolverResults
     """
+    if dlr and not postprocess:
+        raise ValueError("dlr=True returns its own results on the DLR nodes: postprocess must be True")
     S, post_proc_params = _run_solver(
         Delta_iw, h_loc0, h_int, D0_iw,
-        solve_density_only=False, raw=not postprocess, **solver_interface_params,
+        solve_density_only=False, raw=not postprocess, dlr=dlr, **solver_interface_params,
     )
     if not postprocess:
         return SolverResults(Solver=S)
+    if dlr and post_proc_params['perform_tail_fit']:
+        raise ValueError("dlr=True fits G and F with their known moments: perform_tail_fit does not apply")
 
-    pp_results = postprocessing.postprocess(S, symmetrize_func=symmetrize_func, **post_proc_params)
+    pp_results = postprocessing.postprocess(S, symmetrize_func=symmetrize_func, dlr=dlr, **post_proc_params)
     result_kwargs = {k: v for k, v in pp_results.items() if v is not None}
     result_kwargs['Solver'] = S
     return SolverResults(**result_kwargs)

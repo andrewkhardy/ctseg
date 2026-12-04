@@ -1,7 +1,8 @@
 """
 Post-processing routines for the CT-SEG solver.
 
-This module contains self-energy extraction (Dyson or improved estimator),
+This module contains self-energy extraction (Dyson or improved estimator), on a regular Matsubara mesh
+(postprocess_sigma) or from DLR fits at Delta's DLR nodes (postprocess_sigma_dlr, dlr=True),
 polarizability and screened interaction calculations, and related helpers.
 """
 
@@ -10,13 +11,14 @@ import numpy as np
 from itertools import product
 
 from triqs.gfs import (
-    MeshImFreq, Gf, BlockGf,
-    make_gf_dlr, make_hermitian
+    MeshImFreq, Gf, BlockGf, iOmega_n,
+    make_gf_dlr, make_gf_dlr_imfreq, make_hermitian
 )
-from triqs.gfs.tools import make_zero_tail
+from triqs.gfs.tools import make_zero_tail, inverse
 from triqs.operators.util.extractors import extract_U_dict2, dict_to_matrix
 
-from triqs.solver_utils import tail_fit, orbitals, static_density_interaction, density_interaction, polarization
+from triqs.solver_utils import (tail_fit, fit_gf_dlr_moments, orbitals, static_density_interaction,
+                                density_interaction, polarization)
 
 
 # =============================================================================
@@ -280,6 +282,47 @@ def postprocess_sigma(
     }
 
 
+def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
+    """G and Sigma at the nodes of Delta's DLR mesh (dlr=True), as CT-HYB's DLR mode: the measured G(tau) and F(tau)
+    fitted onto that DLR basis with their 1/iw moments held (triqs.solver_utils.fit_gf_dlr_moments), the identity for
+    G and Sigma(i w -> infty) = Sigma_HartreeFock (compute_sigma_hartreefock, D0's Hartree term included) for F = Sigma G.
+    Sigma_iw = F G^-1 when F is measured, else G0^-1 - G^-1 = i w - h_loc0 - Delta - G^-1 on the same nodes."""
+    def symmetrize(gf):
+        if symmetrize_func is not None and degenerate_blk:
+            gf << symmetrize_func(gf, degenerate_blk)
+
+    Delta_iw = solver.Delta_iw_dlr
+    mesh = Delta_iw.mesh
+    hf = compute_sigma_hartreefock(solver)
+    if symmetrize_func is not None and degenerate_blk:
+        hf = dict(zip(hf.keys(), symmetrize_func(list(hf.values()), degenerate_blk)))
+
+    G_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.G_tau, mesh,
+                                                 {bl: [np.eye(n)] for bl, n in solver.gf_struct}))
+    symmetrize(G_iw)
+    Sigma_iw = G_iw.copy()
+    if solver.results.F_tau is not None:
+        F_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.F_tau, mesh, {bl: [hf[bl]] for bl in hf}))
+        symmetrize(F_iw)
+        for bl, sigma in Sigma_iw:
+            sigma << F_iw[bl] @ inverse(G_iw[bl])
+    else:
+        for i, (bl, sigma) in enumerate(Sigma_iw):
+            sigma << iOmega_n - solver.h_loc0_mat[i] - Delta_iw[bl] - inverse(G_iw[bl])
+    symmetrize(Sigma_iw)
+
+    Sigma_dynamic = Sigma_iw.copy()
+    for bl, g in Sigma_dynamic:
+        g.data[:] -= hf[bl]
+    return {
+        'G_iw': G_iw,
+        'G_tau': solver.results.G_tau,
+        'Sigma_iw': Sigma_iw,
+        'Sigma_dynamic': Sigma_dynamic,
+        'Sigma_HartreeFock': list(hf.values()),
+    }
+
+
 # =============================================================================
 # Polarizability and screened interaction
 # =============================================================================
@@ -329,9 +372,13 @@ def postprocess_pi(solver, degenerate_blk=None, symmetrize_func=None):
 def postprocess(
     solver,
     symmetrize_func=None,
+    dlr=False,
     **post_proc_params,
 ):
-    pp_results = postprocess_sigma(solver, symmetrize_func, **post_proc_params)
+    if dlr:
+        pp_results = postprocess_sigma_dlr(solver, symmetrize_func, post_proc_params['degenerate_blk'])
+    else:
+        pp_results = postprocess_sigma(solver, symmetrize_func, **post_proc_params)
 
     has_chi = solver.D0_iw_dlr is not None and getattr(solver.results, 'nn_nu_dlr', None) is not None
     if has_chi:
@@ -344,7 +391,7 @@ def postprocess(
 
     wmax = post_proc_params.get('dlr_wmax')
     eps = post_proc_params.get('dlr_eps')
-    if wmax is not None and eps is not None:
+    if not dlr and wmax is not None and eps is not None:
         from triqs.solver_utils import make_gf_dlr_imfreq
         # Only decaying functions go on the DLR (Pi_iw, W_iw, Chi_iw are on D0's DLR nodes already). Sigma_iw on the
         # same nodes is Sigma_dynamic + Sigma_HartreeFock, node values only: its constant has no DLR, and a DLR fit of
