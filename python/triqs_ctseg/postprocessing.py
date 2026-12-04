@@ -11,12 +11,12 @@ from itertools import product
 
 from triqs.gfs import (
     MeshImFreq, Gf, BlockGf,
-    make_gf_dlr, make_gf_imfreq, make_hermitian
+    make_gf_dlr, make_hermitian
 )
 from triqs.gfs.tools import make_zero_tail
 from triqs.operators.util.extractors import extract_U_dict2, dict_to_matrix
 
-from triqs.solver_utils import tail_fit
+from triqs.solver_utils import tail_fit, orbitals, static_density_interaction, density_interaction, polarization
 
 
 # =============================================================================
@@ -84,33 +84,6 @@ def extract_u_tensor_from_h_int(h_int, gf_struct, return_4idx=False):
 # =============================================================================
 # Spectral truncation
 # =============================================================================
-
-def check_spectrum(A, radius=1.0, truncation=False):
-    """Check eigenvalues of A and optionally truncate those with |lambda| > radius."""
-    A = np.asarray(A)
-    if A.ndim != 2 or A.shape[0] != A.shape[1]:
-        raise ValueError("A must be square.")
-
-    w, V = np.linalg.eig(A)
-    keep = np.abs(w) < radius
-    w_drop = w[~keep]
-
-    if w_drop.size > 0:
-        mpi.report(f"Unqualified eigenvalues (|lambda| > {radius}):")
-        for lam in w_drop:
-            mpi.report(f"  {lam}")
-        mpi.report("")
-
-    if not truncation or w_drop.size == 0:
-        return A
-
-    mpi.report(f"Reconstructing matrix with eigenvalues |lambda| <= {radius} only.\n")
-    w_keep = w[keep]
-    V_keep = V[:, keep]
-    if w_keep.size == 0:
-        return np.zeros_like(A, dtype=np.result_type(A, 1j))
-    return V_keep @ np.diag(w_keep) @ np.linalg.pinv(V_keep)
-
 
 # =============================================================================
 # Screening matrix extraction
@@ -311,155 +284,42 @@ def postprocess_sigma(
 # Polarizability and screened interaction
 # =============================================================================
 
-def postprocess_pi(
-    solver,
-    degenerate_blk=None,
-    symmetrize_func=None,
-    output_in_4idx=False,
-    truncate_uchi=False,
-):
-    """Post-process the charge susceptibility to obtain the impurity polarizability and screened interaction."""
-    mpi.report("Charge susceptibility is measured for a impurity with dynamic interactions")
-    mpi.report('--> Post-processing the density-density susceptibility to obtain the impurity polarizability.\n')
-
+def postprocess_pi(solver, degenerate_blk=None, symmetrize_func=None):
+    """The charge channel of the retarded interaction at the nodes of D0's DLR mesh: the correlator of the orbital
+    charges chi_ab = sum over spins of nn_nu_dlr - beta <N_a><N_b> delta_nu0 (real, symmetric), Pi =
+    triqs.solver_utils.polarization(chi, U') and W = U' - U' chi U' less the static U' of h_int, with U' =
+    triqs.solver_utils.density_interaction (all density-density, target (n_orb, n_orb))."""
     def symmetrize(gf):
         if symmetrize_func is not None and degenerate_blk is not None:
             gf << symmetrize_func(gf, degenerate_blk)
 
-    block_name, index_in_block, color_to_orbital = build_color_tables(solver.gf_struct)
-    n_color = len(block_name)
-    assert n_color % 2 == 0, "n_color is an odd number."
-    n_orb = n_color // 2
+    U = density_interaction(solver.h_int, solver.D0_iw_dlr, solver.gf_struct)
+    orb = orbitals(solver.gf_struct)
+    nn, coef = solver.results.nn_nu_dlr, {}
 
-    nn_iw_dlr = _assemble_color_gf(solver.results.nn_nu_dlr, block_name, index_in_block)
-    iw_mesh_dlr = nn_iw_dlr.mesh
+    def nn_at(x, y, w):
+        if (x[0], y[0]) not in coef:
+            coef[x[0], y[0]] = make_gf_dlr(nn[x[0], y[0]])
+        return coef[x[0], y[0]](w)[x[1], y[1]]
 
-    # 1. Subtract the constant part of the charge susceptibility
-    densities = np.array([
-        solver.results.densities[block_name[c]][index_in_block[c]]
-        for c in range(n_color)
-    ], dtype=float)
-    mpi.report(f"Average of time-dependent occupations: {densities}")
+    dens = solver.results.densities
+    N = np.array([dens[up[0]][up[1]] + dens[dn[0]][dn[1]] for up, dn in orb]).real
+    chi = U.copy()
+    for k, w in enumerate(U.mesh):
+        c = np.array([[sum(nn_at(x, y, w) for x in a for y in b) for b in orb] for a in orb]).real
+        if w.index == 0:
+            c -= U.mesh.beta * np.outer(N, N)
+        chi.data[k] = 0.5 * (c + c.T)
+    symmetrize(chi)
 
-    mpi.report("Subtracting the constant component, and then symmetrizing the density-density susceptibility: \n"
-               "  1. nn(t).imag = 0.0\n"
-               "  2. nn(i, j) = nn(j, i)\n")
-
-    w0_idx = next(k for k, iw in enumerate(iw_mesh_dlr) if iw.index == 0)
-    beta = iw_mesh_dlr.beta
-    for c1 in range(n_color):
-        for c2 in range(c1 + 1):
-            dd = beta * densities[c1] * densities[c2]
-            nn_iw_dlr[c1, c2].data[w0_idx] -= dd
-            nn_iw_dlr[c1, c2].data.imag = 0.0
-            if c1 != c2:
-                nn_iw_dlr[c2, c1].data[w0_idx] -= dd
-                nn_iw_dlr[c1, c2].data[:] += nn_iw_dlr[c2, c1].data[:].real
-                nn_iw_dlr[c1, c2].data[:] /= 2.0
-                nn_iw_dlr[c2, c1] << nn_iw_dlr[c1, c2]
-
-    nn_iw = make_gf_imfreq(make_gf_dlr(nn_iw_dlr), n_iw=solver.n_iw)
-
-    # Convert to density-density basis
-    nn_iw_dd = Gf(mesh=nn_iw.mesh, target_shape=[n_orb, n_orb])
-    for c1, c2 in product(range(n_color), repeat=2):
-        nn_iw_dd[color_to_orbital[c1], color_to_orbital[c2]].data[:] += nn_iw[c1, c2].data[:]
-
-    symmetrize(nn_iw_dd)
-
-    # Convert to product basis
-    nn_iw_pb = Gf(mesh=nn_iw.mesh, target_shape=[n_orb*n_orb, n_orb*n_orb])
-    for i, j in product(range(n_orb), repeat=2):
-        if i < j:
-            continue
-        ii, jj = i*n_orb+i, j*n_orb+j
-        nn_iw_pb[ii, jj] << nn_iw_dd[i, j].real
-        if i != j:
-            nn_iw_pb[jj, ii] << nn_iw_pb[ii, jj]
-
-    # 2. Bosonic Weiss field in product basis, evaluated from the DLR solve_generic sampled D0_tau from
-    D0_iw = make_gf_imfreq(make_gf_dlr(_assemble_color_gf(solver.D0_iw_dlr, block_name, index_in_block)),
-                           n_iw=solver.n_iw)
-
-    D0_iijj = D0_iw[:n_orb, n_orb:2*n_orb]
-    D0_ijij = D0_iijj - D0_iw[:n_orb, 0:n_orb]
-
-    Vijkl = extract_u_tensor_from_h_int(h_int=solver.h_int, gf_struct=solver.gf_struct, return_4idx=True)
-
-    U_iw_pb = Gf(mesh=nn_iw_pb.mesh, target_shape=nn_iw_pb.target_shape)
-    for i, j in product(range(n_orb), repeat=2):
-        if i < j:
-            continue
-        ii, jj = i*n_orb+i, j*n_orb+j
-        U_iw_pb[ii, jj] << D0_iijj[i, j].real
-        U_iw_pb[ii, jj].data[:] += Vijkl[i, j, i, j]
-        if i == j:
-            continue
-        ij, ji = i*n_orb+j, j*n_orb+i
-        U_iw_pb[jj, ii] << U_iw_pb[ii, jj]
-        U_iw_pb[ij, ij] << D0_ijij[i, j].real
-        U_iw_pb[ij, ij].data[:] += Vijkl[i, j, j, i]
-        U_iw_pb[ji, ji] << U_iw_pb[ij, ij]
-        U_iw_pb[ij, ji] << D0_ijij[i, j].real
-        U_iw_pb[ij, ji].data[:] += Vijkl[i, i, j, j]
-        U_iw_pb[ji, ij] << U_iw_pb[ij, ji]
-
-    # 3. Dyson equation: Pi(w) = Chi(w) * [U(w)*Chi(w) - I]^-1
-    Pi_iw_pb = Gf(mesh=nn_iw_pb.mesh, target_shape=nn_iw_pb.target_shape)
-    ones = np.eye(n_orb*n_orb, dtype=complex)
-    for iwn in nn_iw_pb.mesh:
-        UX = U_iw_pb[iwn] @ nn_iw_pb[iwn]
-        UX = check_spectrum(UX, truncation=truncate_uchi)
-        denom = UX - ones
-        cond = np.linalg.cond(denom)
-        if cond > 20:
-            mpi.report(f"WARNING: Large condition number for [U(w) * Chi(w) - I] = {cond} at n = {iwn.index}.")
-        Pi_iw_pb[iwn] = nn_iw_pb[iwn] @ np.linalg.pinv(denom)
-        Pi_iw_pb[iwn].imag = 0.0
-
-    # 4. Screened interaction W(w) = U(w) - U(w) * Chi(w) * U(w)
-    W_iw_pb = Gf(mesh=nn_iw_pb.mesh, target_shape=nn_iw_pb.target_shape)
-    for iwn in nn_iw_pb.mesh:
-        W_iw_pb[iwn] = U_iw_pb[iwn] - U_iw_pb[iwn] @ nn_iw_pb[iwn] @ U_iw_pb[iwn]
-
-    # 5. Remove the static part
-    for i, j in product(range(n_orb), repeat=2):
-        if i < j:
-            continue
-        ii, jj = i*n_orb+i, j*n_orb+j
-        W_iw_pb[ii, jj].data[:] -= Vijkl[i, j, i, j]
-        if i == j:
-            continue
-        ij, ji = i*n_orb+j, j*n_orb+i
-        W_iw_pb[jj, ii] << W_iw_pb[ii, jj]
-        W_iw_pb[ji, ji].data[:] -= Vijkl[i, j, j, i]
-        W_iw_pb[ij, ij] << W_iw_pb[ji, ji]
-        W_iw_pb[ji, ij].data[:] -= Vijkl[i, i, j, j]
-        W_iw_pb[ij, ji] << W_iw_pb[ji, ij]
-
-    # Transform back
-    if not output_in_4idx:
-        Chi_iw = nn_iw_dd
-        Pi_iw = Gf(mesh=nn_iw_pb.mesh, target_shape=(n_orb, n_orb))
-        W_iw = Pi_iw.copy()
-        for i, j in product(range(n_orb), repeat=2):
-            Pi_iw[i, j] << Pi_iw_pb[i*n_orb+i, j*n_orb+j]
-            W_iw[i, j] << W_iw_pb[i*n_orb+i, j*n_orb+j]
-        symmetrize(Pi_iw)
-        symmetrize(W_iw)
-    else:
-        Chi_iw = nn_iw_pb
-        Pi_iw = Gf(mesh=nn_iw_pb.mesh, target_shape=(n_orb, n_orb, n_orb, n_orb))
-        W_iw = Pi_iw.copy()
-        for i, j, k, l in product(range(n_orb), repeat=4):
-            Pi_iw[i, j, k, l] << Pi_iw_pb[i*n_orb+j, k*n_orb+l]
-            W_iw[i, j, k, l] << W_iw_pb[i*n_orb+j, k*n_orb+l]
-
-    return {
-        'Pi_iw': Pi_iw,
-        'W_iw': W_iw,
-        'Chi_iw': Chi_iw,
-    }
+    Pi = polarization(chi, U)
+    V = static_density_interaction(solver.h_int, solver.gf_struct)
+    W = U.copy()
+    for k in range(len(W.data)):
+        W.data[k] = U.data[k] - U.data[k] @ chi.data[k] @ U.data[k] - V
+    symmetrize(Pi)
+    symmetrize(W)
+    return {'Pi_iw': Pi, 'W_iw': W, 'Chi_iw': chi}
 
 
 # =============================================================================
@@ -480,22 +340,16 @@ def postprocess(
             [np.array(blks[:len(blks) // 2]) for blks in deg_blk]
             if deg_blk else None
         )
-        pp_results.update(
-            postprocess_pi(
-                solver, deg_blk_2e, symmetrize_func,
-                truncate_uchi=post_proc_params['truncate_uchi'],
-            )
-        )
+        pp_results.update(postprocess_pi(solver, deg_blk_2e, symmetrize_func))
 
     wmax = post_proc_params.get('dlr_wmax')
     eps = post_proc_params.get('dlr_eps')
     if wmax is not None and eps is not None:
         from triqs.solver_utils import make_gf_dlr_imfreq
-        # Only decaying functions go on the DLR (W_iw already has its static part removed). Sigma_iw on the same nodes
-        # is Sigma_dynamic + Sigma_HartreeFock, node values only: its constant has no DLR, and a DLR fit of it rings
-        # (+-0.15 at n >= 9, benchmarks 11-28). Fit Sigma_dynamic and add Sigma_HartreeFock instead.
-        keys = ['Sigma_dynamic', 'G_iw'] + (['Pi_iw', 'W_iw', 'Chi_iw'] if has_chi else [])
-        for k in keys:
+        # Only decaying functions go on the DLR (Pi_iw, W_iw, Chi_iw are on D0's DLR nodes already). Sigma_iw on the
+        # same nodes is Sigma_dynamic + Sigma_HartreeFock, node values only: its constant has no DLR, and a DLR fit of
+        # it rings (+-0.15 at n >= 9, benchmarks 11-28). Fit Sigma_dynamic and add Sigma_HartreeFock instead.
+        for k in ('Sigma_dynamic', 'G_iw'):
             pp_results[k] = make_gf_dlr_imfreq(pp_results[k], w_max=wmax, eps=eps)
         pp_results['Sigma_iw'] = pp_results['Sigma_dynamic'].copy()
         for (_, g), hf in zip(pp_results['Sigma_iw'], pp_results['Sigma_HartreeFock']):

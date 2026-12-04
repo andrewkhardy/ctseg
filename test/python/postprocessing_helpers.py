@@ -17,7 +17,6 @@ from triqs_ctseg.postprocessing import (
     build_color_tables,
     _dd_to_4idx,
     extract_u_tensor_from_h_int,
-    check_spectrum,
 )
 
 
@@ -126,40 +125,6 @@ def test_extract_u_tensor_density_density_two_orbital():
     np.testing.assert_allclose(Uijkl[1, 1, 0, 0], J)
 
 
-def test_check_spectrum_all_within_radius():
-    # All eigenvalues |lambda| < 1 -> returned unchanged regardless of truncation flag
-    A = np.diag([0.1, 0.5, -0.3])
-    np.testing.assert_allclose(check_spectrum(A, radius=1.0, truncation=False), A)
-    np.testing.assert_allclose(check_spectrum(A, radius=1.0, truncation=True), A)
-
-
-def test_check_spectrum_no_truncation_keeps_matrix():
-    # Eigenvalue 2.0 is outside radius 1.0 but truncation=False -> returned unchanged
-    A = np.diag([0.3, 2.0, -0.1])
-    result = check_spectrum(A, radius=1.0, truncation=False)
-    np.testing.assert_allclose(result, A)
-
-
-def test_check_spectrum_truncation_drops_large_eigenvalues():
-    # Diagonal so eigendecomposition is trivial; 2.0 and -3.0 should be dropped
-    A = np.diag([0.3, 2.0, -0.1, -3.0])
-    result = check_spectrum(A, radius=1.0, truncation=True)
-    # Surviving eigenvalues must all satisfy |lambda| < 1
-    w = np.linalg.eigvals(result)
-    assert np.all(np.abs(w) < 1.0 + 1e-10)
-    # The two kept eigenvalues (0.3, -0.1) should still be in the spectrum
-    w_sorted = np.sort(np.real(w))
-    assert np.isclose(w_sorted[0], -0.1) or np.isclose(w_sorted[-1], 0.3)
-
-
-def test_check_spectrum_rejects_non_square():
-    try:
-        check_spectrum(np.zeros((2, 3)))
-    except ValueError:
-        return
-    raise AssertionError("check_spectrum should have raised for non-square input")
-
-
 if mpi.is_master_node():
     test_build_color_tables_single_orbital()
     test_build_color_tables_two_orbital_single_block_per_spin()
@@ -167,8 +132,4 @@ if mpi.is_master_node():
     test_dd_to_4idx_2x2()
     test_dd_to_4idx_3x3()
     test_extract_u_tensor_density_density_two_orbital()
-    test_check_spectrum_all_within_radius()
-    test_check_spectrum_no_truncation_keeps_matrix()
-    test_check_spectrum_truncation_drops_large_eigenvalues()
-    test_check_spectrum_rejects_non_square()
     print("postprocessing_helpers: all tests passed")

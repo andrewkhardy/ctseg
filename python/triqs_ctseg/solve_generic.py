@@ -41,7 +41,6 @@ _POST_PROC_DEFAULTS = {
     'fit_max_n': None,
     'analytic_hf': False,
     'degenerate_blk': None,
-    'truncate_uchi': False,
 }
 
 
