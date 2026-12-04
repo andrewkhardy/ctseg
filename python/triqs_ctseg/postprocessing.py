@@ -18,7 +18,7 @@ from triqs.gfs.tools import make_zero_tail, inverse
 from triqs.operators.util.extractors import extract_U_dict2, dict_to_matrix
 
 from triqs.solver_utils import (tail_fit, fit_gf_dlr_moments, orbitals, static_density_interaction,
-                                density_interaction, polarization)
+                                density_interaction, charge_susceptibility, polarization)
 
 
 # =============================================================================
@@ -328,10 +328,8 @@ def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
 # =============================================================================
 
 def postprocess_pi(solver, degenerate_blk=None, symmetrize_func=None):
-    """The charge channel of the retarded interaction at the nodes of D0's DLR mesh: the correlator of the orbital
-    charges chi_ab = sum over spins of nn_nu_dlr - beta <N_a><N_b> delta_nu0 (real, symmetric), Pi =
-    triqs.solver_utils.polarization(chi, U') and W = U' - U' chi U' less the static U' of h_int, with U' =
-    triqs.solver_utils.density_interaction (all density-density, target (n_orb, n_orb))."""
+    """The charge channel of the retarded interaction at the nodes of D0's DLR mesh, from nn_nu_dlr summed over
+    spins: chi, Pi and W = U' - U' chi U' less the static U' of h_int (triqs.solver_utils, target (n_orb, n_orb))."""
     def symmetrize(gf):
         if symmetrize_func is not None and degenerate_blk is not None:
             gf << symmetrize_func(gf, degenerate_blk)
@@ -346,20 +344,15 @@ def postprocess_pi(solver, degenerate_blk=None, symmetrize_func=None):
         return coef[x[0], y[0]](w)[x[1], y[1]]
 
     dens = solver.results.densities
-    N = np.array([dens[up[0]][up[1]] + dens[dn[0]][dn[1]] for up, dn in orb]).real
-    chi = U.copy()
-    for k, w in enumerate(U.mesh):
-        c = np.array([[sum(nn_at(x, y, w) for x in a for y in b) for b in orb] for a in orb]).real
-        if w.index == 0:
-            c -= U.mesh.beta * np.outer(N, N)
-        chi.data[k] = 0.5 * (c + c.T)
+    nn_orb = U.copy()
+    nn_orb.data[:] = [[[sum(nn_at(x, y, w) for x in a for y in b) for b in orb] for a in orb] for w in U.mesh]
+    chi = charge_susceptibility(nn_orb, [(dens[up[0]][up[1]] + dens[dn[0]][dn[1]]).real for up, dn in orb])
     symmetrize(chi)
 
     Pi = polarization(chi, U)
     V = static_density_interaction(solver.h_int, solver.gf_struct)
     W = U.copy()
-    for k in range(len(W.data)):
-        W.data[k] = U.data[k] - U.data[k] @ chi.data[k] @ U.data[k] - V
+    W.data[:] = U.data - U.data @ chi.data @ U.data - V
     symmetrize(Pi)
     symmetrize(W)
     return {'Pi_iw': Pi, 'W_iw': W, 'Chi_iw': chi}
