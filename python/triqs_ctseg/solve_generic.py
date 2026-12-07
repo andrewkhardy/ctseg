@@ -41,6 +41,7 @@ _POST_PROC_DEFAULTS = {
     'fit_max_n': None,
     'analytic_hf': False,
     'degenerate_blk': None,
+    'fit_eps': None,
 }
 
 
@@ -175,7 +176,8 @@ def solve_generic(
         G(tau) and F(tau) with their known moments held (postprocessing.postprocess_sigma_dlr); Pi_iw, W_iw and Chi_iw
         on D0_iw's nodes as without it. False: the regular-mesh Fourier transform and F/G of postprocess_sigma.
     **solver_interface_params
-        Solver and post-processing parameters (n_iw, n_tau, n_cycles, etc.).
+        Solver and post-processing parameters (n_iw, n_tau, n_cycles, etc.); with dlr, fit_eps (required): the eps of
+        the DLR those fits use, about the noise of G(tau).
 
     Returns
     -------

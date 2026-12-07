@@ -282,15 +282,18 @@ def postprocess_sigma(
     }
 
 
-def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
+def postprocess_sigma_dlr(solver, fit_eps, symmetrize_func=None, degenerate_blk=None):
     """G and Sigma at the nodes of Delta's DLR mesh (dlr=True), as CT-HYB's DLR mode: the measured G(tau) and F(tau)
-    fitted onto that DLR basis with their 1/iw moments held (triqs.solver_utils.fit_gf_dlr_moments), the identity for
+    fitted onto the DLR of (w_max, fit_eps) with their 1/iw moments held (triqs.solver_utils.fit_gf_dlr_moments; fit_eps,
+    about the noise of G(tau), is the caller's) and evaluated at Delta's nodes, the identity for
     G and Sigma(i w -> infty) = Sigma_HartreeFock (compute_sigma_hartreefock, D0's Hartree term included) for F = Sigma G.
     Sigma_iw = F G^-1 when F is measured, else G0^-1 - G^-1 = i w - h_loc0 - Delta - G^-1 on the same nodes."""
     def symmetrize(gf):
         if symmetrize_func is not None and degenerate_blk:
             gf << symmetrize_func(gf, degenerate_blk)
 
+    if fit_eps is None:
+        raise ValueError("dlr=True needs fit_eps, the accuracy of the DLR fit of G(tau) and F(tau), about their noise")
     Delta_iw = solver.Delta_iw_dlr
     mesh = Delta_iw.mesh
     hf = compute_sigma_hartreefock(solver)
@@ -298,11 +301,11 @@ def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
         hf = dict(zip(hf.keys(), symmetrize_func(list(hf.values()), degenerate_blk)))
 
     G_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.G_tau, mesh,
-                                                 {bl: [np.eye(n)] for bl, n in solver.gf_struct}))
+                                                 {bl: [np.eye(n)] for bl, n in solver.gf_struct}, fit_eps))
     symmetrize(G_iw)
     Sigma_iw = G_iw.copy()
     if solver.results.F_tau is not None:
-        F_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.F_tau, mesh, {bl: [hf[bl]] for bl in hf}))
+        F_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.F_tau, mesh, {bl: [hf[bl]] for bl in hf}, fit_eps))
         symmetrize(F_iw)
         for bl, sigma in Sigma_iw:
             sigma << F_iw[bl] @ inverse(G_iw[bl])
@@ -369,7 +372,8 @@ def postprocess(
     **post_proc_params,
 ):
     if dlr:
-        pp_results = postprocess_sigma_dlr(solver, symmetrize_func, post_proc_params['degenerate_blk'])
+        pp_results = postprocess_sigma_dlr(solver, post_proc_params['fit_eps'], symmetrize_func,
+                                           post_proc_params['degenerate_blk'])
     else:
         pp_results = postprocess_sigma(solver, symmetrize_func, **post_proc_params)
 
