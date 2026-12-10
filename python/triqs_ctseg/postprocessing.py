@@ -346,10 +346,14 @@ def postprocess_pi(solver, degenerate_blk=None, symmetrize_func=None):
             coef[x[0], y[0]] = make_gf_dlr(nn[x[0], y[0]])
         return coef[x[0], y[0]](w)[x[1], y[1]]
 
-    dens = solver.results.densities
-    nn_orb = U.copy()
-    nn_orb.data[:] = [[[sum(nn_at(x, y, w) for x in a for y in b) for b in orb] for a in orb] for w in U.mesh]
-    chi = charge_susceptibility(nn_orb, [(dens[up[0]][up[1]] + dens[dn[0]][dn[1]]).real for up, dn in orb])
+    # The identity's pairs: beta <N_a> at nu = 0, from the segment time averages of nn's own samples
+    dens, n_orb = solver.results.densities, len(orb)
+    N = [(dens[up[0]][up[1]] + dens[dn[0]][dn[1]]).real for up, dn in orb] + [1.0]
+    nn_orb = Gf(mesh=U.mesh, target_shape=(n_orb + 1, n_orb + 1))
+    nn_orb.data[:, :n_orb, :n_orb] = [[[sum(nn_at(x, y, w) for x in a for y in b) for b in orb] for a in orb] for w in U.mesh]
+    w0 = [w.index for w in U.mesh].index(0)
+    nn_orb.data[w0, :, n_orb] = nn_orb.data[w0, n_orb, :] = U.mesh.beta * np.array(N)
+    chi = charge_susceptibility(nn_orb)
     symmetrize(chi)
 
     Pi = polarization(chi, U)
