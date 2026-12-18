@@ -120,12 +120,16 @@ namespace triqs_ctseg {
 
     // ========== Phase 1: Warmup ==========
 
+    // max_time bounds the whole solve, the warmup and the series for tau half of it: a slow warmup never leaves the
+    // accumulation without time (cthyb SMnO d, 12-17: 7209 s of warmup in a 7800 s run)
+    auto const clock_cb = triqs::utility::clock_callback(p.max_time), warmup_cb = triqs::utility::clock_callback((p.max_time + 1) / 2);
     int warmup_cycle_length = (p.length_cycle >= 0) ? p.length_cycle : 100;
     bool auto_warmup        = (p.n_warmup_cycles < 0);
+    int warmup_status       = 0;
 
     if (auto_warmup) {
       if (c.rank() == 0) spdlog::info("Warming up (auto) ...");
-      CTQMC.warmup_auto({.ncycles = 100000, .cycle_length = warmup_cycle_length, .stop_callback = triqs::utility::clock_callback(p.max_time),
+      warmup_status = CTQMC.warmup_auto({.ncycles = 100000, .cycle_length = warmup_cycle_length, .stop_callback = warmup_cb,
                          .comm = c},
                         [&] { return double(config.Delta_order() + (wdata.has_Jperp ? config.Jperp_order() : 0)); });
     } else {
@@ -134,11 +138,13 @@ namespace triqs_ctseg {
       CTQMC.add_measure(measures::average_sign{p, wdata, config, results}, "Average Sign", /* enable_timer */ true,
                          /* enable_report */ true);
       add_pert_order_measures();
-      CTQMC.run(p.n_warmup_cycles, warmup_cycle_length, triqs::utility::clock_callback(p.max_time),
+      warmup_status = CTQMC.run(p.n_warmup_cycles, warmup_cycle_length, warmup_cb,
                 /* enable_measures */ true, c);
       CTQMC.clear_measures();
       results = results_t{};
     }
+    if (mpi::all_reduce(int(warmup_status == 1), c, MPI_MAX))
+      TRIQS_RUNTIME_ERROR << "the warmup used its half of max_time = " << p.max_time << " s before the order settled: raise max_time";
     results.warmup_cycles_done = CTQMC.get_current_cycle_number();
 
     // ========== Phase 2: autocorrelation time (auto length_cycle) ==========
@@ -177,7 +183,7 @@ namespace triqs_ctseg {
           }
         }
       };
-      CTQMC.measure_autocorrelation({.ncycles = n_series, .stop_callback = triqs::utility::clock_callback(p.max_time), .comm = c},
+      CTQMC.measure_autocorrelation({.ncycles = n_series, .stop_callback = warmup_cb, .comm = c},
                                     observables);
       auto const &cl = CTQMC.get_cycle_length();
       if (c.rank() == 0) {
@@ -227,7 +233,6 @@ namespace triqs_ctseg {
     // Run accumulation and collect results. Auto length_cycle: mc_generic::accumulate_auto_cycle times the first
     // twentieth of the cycles at L1 and 2 L1 moves and runs the rest at the L minimising the time per independent
     // measurement; every cycle is measured.
-    auto clock_cb = triqs::utility::clock_callback(p.max_time);
     if (!auto_length_cycle)
       CTQMC.run(p.n_cycles, effective_length_cycle, clock_cb, /* enable_measures */ true, c);
     else {
