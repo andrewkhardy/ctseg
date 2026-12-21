@@ -59,7 +59,8 @@ in the `PhD thesis of T. Ayral <https://hal.archives-ouvertes.fr/tel-01247625>`_
 .. note::
 
     In the presence of :math:`\mathcal{J}_{\perp}` interactions, the measurement of :math:`F(\tau)` is possible 
-    only if the spin-spin interactions are rotationally invariant (:math:`\mathcal{J}_{\perp}(\tau) = \mathcal{J}_z(\tau)`).
+    only if the whole action is SU(2) invariant: rotationally invariant spin-spin interactions
+    (:math:`\mathcal{J}_{\perp}(\tau) = \mathcal{J}_z(\tau)`) and spin-independent :math:`\mu` and :math:`\Delta(\tau)`.
 
 Once the improved estimator is known, the self-energy is obtained according to 
 

@@ -169,8 +169,15 @@ namespace triqs_ctseg {
         }
         auto Kprime_0 = gf<imtime>({beta, Boson, p.n_tau_bosonic}, {n_color, n_color});
         Kprime_0      = Kprime - Kprime_spin;
-        // The "remainder" Kprime_0 must be color-independent for there to be rotational invariance
-        if (max_element(abs(Kprime_0.data()(range::all, 0, 0) - Kprime_0.data()(range::all, 0, 1))) > 1.e-13)
+        // F takes the spin-flip force as twice the zz force, which needs the whole action SU(2) invariant: the
+        // "remainder" Kprime_0 color-independent, mu(0) = mu(1) and Delta_{s s'} = delta_ss' Delta (to 1e-6, as cthyb)
+        auto const &k0 = Kprime_0.data();
+        auto D = [&](int a, int b) { return inputs.Delta[block_number[a]].data()(range::all, index_in_block[a], index_in_block[b]); };
+        double const scale = std::max(max_element(abs(D(0, 0))), max_element(abs(D(1, 1))));
+        if (max_element(abs(k0(range::all, 0, 0) - k0(range::all, 0, 1))) > 1.e-13
+            or max_element(abs(k0(range::all, 1, 1) - k0(range::all, 0, 1))) > 1.e-13 or std::abs(mu(0) - mu(1)) > 1.e-10
+            or max_element(abs(D(0, 0) - D(1, 1))) > 1.e-6 * scale
+            or (block_number[0] == block_number[1] and max_element(abs(D(0, 1))) > 1.e-6 * scale))
           rot_inv = false;
       }
     }
@@ -179,7 +186,7 @@ namespace triqs_ctseg {
     if (c.rank() == 0) {
       spdlog::info("Dynamical interactions = {}, Jperp interactions = {} \n", has_Dt, has_Jperp);
       if ((p.measure_F_tau or p.measure_F_iw) and !rot_inv)
-        spdlog::info("WARNING: Cannot measure F(tau) or F(i nu) because spin-spin interaction is not rotationally invariant.");
+        spdlog::info("WARNING: Cannot measure F(tau) or F(i nu) because the action with Jperp is not SU(2) invariant (D0, mu or Delta).");
     }
 
     // ................  Determinants .....................
