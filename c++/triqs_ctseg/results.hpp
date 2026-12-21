@@ -22,6 +22,13 @@ namespace triqs_ctseg {
     /// Self-energy improved estimator \f$ F(\tau) \f$.
     std::optional<block_gf<imtime>> F_tau;
 
+    /// G_tau without this rank's measurements, normalized alike: the jackknife samples of the independent ranks, from
+    /// which the DLR fit measures its noise. G_tau itself on one rank.
+    std::optional<block_gf<imtime>> G_tau_jack;
+
+    /// F_tau without this rank's measurements, as G_tau_jack.
+    std::optional<block_gf<imtime>> F_tau_jack;
+
     /// Single-particle Green's function \f$ G(i\nu) \f$, measured directly in Matsubara frequencies (NFFT).
     std::optional<block_gf<imfreq>> G_iw;
 

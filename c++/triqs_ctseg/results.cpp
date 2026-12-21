@@ -16,6 +16,8 @@ namespace triqs_ctseg {
     h5_write(grp, "G_tau", c.G_tau);
     h5_write(grp, "average_sign", c.average_sign);
     h5_write(grp, "F_tau", c.F_tau);
+    h5_write(grp, "G_tau_jack", c.G_tau_jack);
+    h5_write(grp, "F_tau_jack", c.F_tau_jack);
     h5_write(grp, "G_iw", c.G_iw);
     h5_write(grp, "F_iw", c.F_iw);
     h5_write(grp, "nn_tau", c.nn_tau);
@@ -55,6 +57,8 @@ namespace triqs_ctseg {
     h5_read(grp, "G_tau", c.G_tau);
     h5_read(grp, "average_sign", c.average_sign);
     h5_read(grp, "F_tau", c.F_tau);
+    h5::try_read(grp, "G_tau_jack", c.G_tau_jack);
+    h5::try_read(grp, "F_tau_jack", c.F_tau_jack);
     h5::try_read(grp, "G_iw", c.G_iw);
     h5::try_read(grp, "F_iw", c.F_iw);
     h5_read(grp, "nn_tau", c.nn_tau);

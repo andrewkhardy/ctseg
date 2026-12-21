@@ -56,30 +56,36 @@ namespace triqs_ctseg::measures {
 
   void G_F_tau::collect_results(mpi::communicator const &c) {
 
-    Z = mpi::all_reduce(Z, c);
+    // Normalized over -beta Z dtau, the end bins (half as wide) doubled
+    auto normalize = [this](block_gf<imtime> g, double z) {
+      g = g / (-beta * z * g[0].mesh().delta());
+      for (auto &x : g) {
+        x[0] *= 2;
+        x[x.mesh().size() - 1] *= 2;
+      }
+      return g;
+    };
+    // the jackknife sample: every rank's measurements but this one's (all of them on one rank)
+    auto jackknife = [&](block_gf<imtime> const &own, block_gf<imtime> all, double z_own, double z_all) {
+      if (c.size() == 1) return normalize(std::move(all), z_all);
+      for (auto b : range(all.size())) all[b].data() -= own[b].data();
+      return normalize(std::move(all), z_all - z_own);
+    };
 
-    G_tau = mpi::all_reduce(G_tau, c);
-    G_tau = G_tau / (-beta * Z * G_tau[0].mesh().delta());
+    auto Z_own = Z;
+    Z          = mpi::all_reduce(Z, c);
 
-    // Fix the point at zero and beta, for each block
-    for (auto &g : G_tau) {
-      g[0] *= 2;
-      g[g.mesh().size() - 1] *= 2;
-    }
-    // store the result (not reused later, hence we can move it).
-    results.G_tau = std::move(G_tau);
+    auto G_all         = mpi::all_reduce(G_tau, c);
+    results.G_tau_jack = jackknife(G_tau, G_all, Z_own, Z);
+    results.G_tau      = normalize(std::move(G_all), Z);
 
     if (measure_F_tau) {
-      F_tau = mpi::all_reduce(F_tau, c);
-      F_tau = F_tau / (-beta * Z * F_tau[0].mesh().delta());
-
-      for (auto &f : F_tau) {
-        f[0] *= 2;
-        f[f.mesh().size() - 1] *= 2;
-      }
-      results.F_tau = std::move(F_tau);
+      auto F_all         = mpi::all_reduce(F_tau, c);
+      results.F_tau_jack = jackknife(F_tau, F_all, Z_own, Z);
+      results.F_tau      = normalize(std::move(F_all), Z);
     }
   }
+
 
   // -------------------------------------
 

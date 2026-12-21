@@ -284,7 +284,8 @@ def postprocess_sigma(
 
 def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
     """G and Sigma at the nodes of Delta's DLR mesh (dlr=True), as CT-HYB's DLR mode: the measured G(tau) and F(tau)
-    fitted onto the basis of Delta's DLR mesh, truncated at their measured noise, with their 1/iw moments held
+    fitted onto the basis of Delta's DLR mesh, truncated where the noise measured between the ranks (G_tau_jack,
+    F_tau_jack) outweighs the signal, with their 1/iw moments held
     (triqs.solver_utils.fit_gf_dlr_moments) and evaluated at Delta's nodes, the identity for
     G and Sigma(i w -> infty) = Sigma_HartreeFock (compute_sigma_hartreefock, D0's Hartree term included) for F = Sigma G.
     Sigma_iw = F G^-1 when F is measured, else G0^-1 - G^-1 = i w - h_loc0 - Delta - G^-1 on the same nodes."""
@@ -299,11 +300,13 @@ def postprocess_sigma_dlr(solver, symmetrize_func=None, degenerate_blk=None):
         hf = dict(zip(hf.keys(), symmetrize_func(list(hf.values()), degenerate_blk)))
 
     G_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.G_tau, mesh,
-                                                 {bl: [np.eye(n)] for bl, n in solver.gf_struct}))
+                                                 {bl: [np.eye(n)] for bl, n in solver.gf_struct},
+                                                 solver.results.G_tau_jack))
     symmetrize(G_iw)
     Sigma_iw = G_iw.copy()
     if solver.results.F_tau is not None:
-        F_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.F_tau, mesh, {bl: [hf[bl]] for bl in hf}))
+        F_iw = make_gf_dlr_imfreq(fit_gf_dlr_moments(solver.results.F_tau, mesh, {bl: [hf[bl]] for bl in hf},
+                                                     solver.results.F_tau_jack))
         symmetrize(F_iw)
         for bl, sigma in Sigma_iw:
             sigma << F_iw[bl] @ inverse(G_iw[bl])
