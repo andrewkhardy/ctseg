@@ -143,8 +143,10 @@ namespace triqs_ctseg {
       CTQMC.clear_measures();
       results = results_t{};
     }
-    if (mpi::all_reduce(int(warmup_status == 1), c, MPI_MAX))
-      TRIQS_RUNTIME_ERROR << "the warmup used its half of max_time = " << p.max_time << " s before the order settled: raise max_time";
+    // a warmup cut at half of max_time warns and the accumulation goes on (as ctint and cthyb): the series for tau then
+    // ends at once and the cycle length comes from the cost of a measurement, both unbiased
+    if (mpi::all_reduce(int(warmup_status == 1), c, MPI_MAX) && c.rank() == 0)
+      spdlog::warn("the warmup used its half of max_time = {} s before the order settled: the accumulation starts from there", p.max_time);
     results.warmup_cycles_done = CTQMC.get_current_cycle_number();
 
     // ========== Phase 2: autocorrelation time (auto length_cycle) ==========
