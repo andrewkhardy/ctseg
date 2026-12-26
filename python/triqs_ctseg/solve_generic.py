@@ -72,7 +72,6 @@ def _prepare_solver(
         solver_params['measure_densities'] = True
         solver_params['measure_G_tau'] = not solve_density_only
         solver_params['measure_F_tau'] = not solve_density_only
-        solver_params['measure_nn_tau'] = not solve_density_only
         # chi(i nu) on the DLR mesh, which postprocess_pi turns into Pi and W
         solver_params['measure_nn_nu_dlr'] = not solve_density_only and has_D0
 
