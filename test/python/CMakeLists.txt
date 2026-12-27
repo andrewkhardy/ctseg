@@ -32,6 +32,9 @@ foreach(test ${all_tests})
   set_property(TEST Py_${test_name} APPEND PROPERTY ENVIRONMENT_MODIFICATION
     "PYTHONPATH=path_list_prepend:${PROJECT_BINARY_DIR}/python")
   set_property(TEST Py_${test_name} APPEND PROPERTY ENVIRONMENT ${SANITIZER_RT_PRELOAD})
+  # The references are MKL's in this mode, the same on every CPU: DLR coefficients of QMC data (~1e8) amplify the round-off
+  # of MKL's CPU-dependent kernels above the tolerances
+  set_property(TEST Py_${test_name} APPEND PROPERTY ENVIRONMENT MKL_CBWR=COMPATIBLE)
 endforeach()
 
 # Copy input data for multi-orbital dynamic interaction test
